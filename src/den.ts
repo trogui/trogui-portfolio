@@ -40,7 +40,6 @@ export function createFire(canvas: HTMLCanvasElement, unit: number) {
         if (t > 0 && bayer(x, y) < t * t * 0.85) layer.set(x, y, t > 0.7 ? 12 : t > 0.46 ? 11 : 1)
       }
     }
-    for (let x = 3; x < W - 3; x++) layer.set(x, ground + 1, Math.abs(x - cx) < 13 ? 12 : Math.abs(x - cx) < 20 ? 3 : 2)
     for (const dx of [-11, -8, 8, 11]) {
       layer.set(cx + dx, ground, 3)
       layer.set(cx + dx + 1, ground, 3)

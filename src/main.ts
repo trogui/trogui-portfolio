@@ -17,7 +17,12 @@ const fireCanvas = document.querySelector<HTMLCanvasElement>('#fire')!
 const caveButton = document.querySelector<HTMLButtonElement>('#cave')!
 const inside = document.querySelector<HTMLElement>('#inside')!
 
+const hello = document.querySelector<HTMLElement>('#hello')!
+const helloNote = document.querySelector<HTMLElement>('#hello-note')!
+const punch = document.querySelector<HTMLElement>('.punch')!
+const clickNote = helloNote.textContent ?? ''
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const touch = window.matchMedia('(hover: none)').matches
 
 const scene = createScene(sceneCanvas)
 let wipe: Layer
@@ -83,7 +88,29 @@ const zoom = (k: number) => {
   sceneCanvas.style.transform = k === 1 ? '' : `scale(${k.toFixed(3)})`
 }
 
-const showInside = () => {
+const greet = (direct: boolean) => {
+  const line = direct ? 'You came straight in.' : touch ? 'You knew where to tap.' : 'You knew where to click.'
+  helloNote.textContent = direct ? 'You skipped the mountains. Fair. The door back to them is the button above.' : clickNote
+  punch.hidden = direct
+  hello.setAttribute('aria-label', line)
+  const typed = document.createElement('span')
+  const rest = document.createElement('span')
+  typed.className = 'typed'
+  rest.className = 'rest'
+  typed.setAttribute('aria-hidden', 'true')
+  rest.setAttribute('aria-hidden', 'true')
+  hello.replaceChildren(typed, rest)
+  let count = direct || reduced ? line.length : 0
+  const step = () => {
+    typed.textContent = line.slice(0, count)
+    rest.textContent = line.slice(count)
+    if (count++ < line.length) window.setTimeout(step, 30)
+  }
+  step()
+}
+
+const showInside = (direct = false) => {
+  greet(direct)
   setView('inside')
   zoom(1)
   window.scrollTo(0, 0)
@@ -209,6 +236,6 @@ new IntersectionObserver((entries) => {
 }).observe(fireCanvas)
 
 layout()
-if (location.hash === '#cave') showInside()
+if (location.hash === '#cave') showInside(true)
 if (reduced) paintFire(0)
 requestAnimationFrame(frame)
