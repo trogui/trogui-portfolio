@@ -1,0 +1,16 @@
+{
+  "name": "trogui-portfolio",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host --port 5183",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host --port 5184",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  }
+}

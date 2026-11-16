@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-view="outside">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2e3440" />
+    <meta
+      name="description"
+      content="Trogui, product engineer. Go into the cave to see the work."
+    />
+    <title>Trogui</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="sr-only">
+      <h1>Trogui</h1>
+      <p>Product engineer. Enter the cave to see the work.</p>
+    </div>
+    <button class="cave" id="cave" type="button" aria-label="Enter the cave"></button>
+
+    <canvas id="den" aria-hidden="true"></canvas>
+    <main id="inside" tabindex="-1">
+      <button class="leave" type="button">Back outside</button>
+      <header class="intro">
+        <div>
+          <h2>Hi, I am Alberto.</h2>
+          <p>Online I go by Trogui. I am a product engineer.</p>
+          <p>I build B2B products end to end, with a focus on frontend and UX.</p>
+        </div>
+        <canvas id="fire" aria-hidden="true"></canvas>
+      </header>
+      <section aria-labelledby="work">
+        <h2 id="work">Work</h2>
+        <ul class="work">
+          <li>
+            <a href="#">Zimu</a>
+            <p>Learn Mandarin inside the video that you already watch. It adds Chinese subtitles, pinyin and a dictionary.</p>
+            <p class="meta">Browser extension for Chrome and Firefox</p>
+          </li>
+          <li>
+            <a href="#">EV Discovery</a>
+            <p>Find the damage thresholds that change a decision in Pokémon VGC.</p>
+            <p class="meta">Analysis tool</p>
+          </li>
+          <li>
+            <a href="#">Agent cockpit</a>
+            <p>A panel and a HUD that show what my AI agents do, built on existing tools.</p>
+            <p class="meta">Developer tooling</p>
+          </li>
+        </ul>
+      </section>
+      <section aria-labelledby="contact">
+        <h2 id="contact">Contact</h2>
+        <p>Write to me about a project, a job or a good route in the Picos.</p>
+        <p class="links"><a href="#">Email</a><a href="#">GitHub</a><a href="#">LinkedIn</a></p>
+      </section>
+      <button class="leave" type="button">Back outside</button>
+    </main>
+
+    <canvas id="wipe" aria-hidden="true"></canvas>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,217 @@
+:root {
+  --n0: #2e3440;
+  --n1: #3b4252;
+  --n2: #434c5e;
+  --n3: #4c566a;
+  --n4: #d8dee9;
+  --n6: #eceff4;
+  --n8: #88c0d0;
+  --n9: #81a1c1;
+  --n13: #ebcb8b;
+  --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  background: var(--n0);
+  color: var(--n4);
+  font: 16px/1.7 var(--mono);
+  -webkit-text-size-adjust: 100%;
+}
+
+html:not([data-view='inside']) {
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+canvas {
+  display: block;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+#scene,
+#wipe,
+#den {
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+
+#scene {
+  will-change: transform;
+}
+
+#wipe {
+  z-index: 10;
+  pointer-events: none;
+}
+
+#den {
+  z-index: 0;
+  pointer-events: none;
+}
+
+html[data-view='inside'] #scene,
+html[data-view='inside'] .cave,
+html:not([data-view='inside']) #den,
+html:not([data-view='inside']) #inside {
+  display: none;
+}
+
+html[data-view='entering'] .cave,
+html[data-view='leaving'] .cave {
+  visibility: hidden;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cave {
+  position: fixed;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cave:focus {
+  outline: none;
+}
+
+.cave:focus-visible {
+  outline: 2px solid var(--n13);
+  outline-offset: -6px;
+}
+
+#inside {
+  position: relative;
+  z-index: 1;
+  max-width: 66rem;
+  margin: 0 auto;
+  padding: clamp(3rem, 9vh, 5rem) clamp(1.5rem, 6vw, 4rem) 6rem;
+}
+
+#inside:focus {
+  outline: none;
+}
+
+.leave {
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  background: var(--n1);
+  color: var(--n4);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.leave:hover {
+  background: var(--n2);
+  color: var(--n6);
+}
+
+.leave:focus-visible,
+#inside a:focus-visible {
+  outline: 2px solid var(--n13);
+  outline-offset: 3px;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.5rem 3rem;
+  align-items: end;
+  margin: clamp(2.5rem, 8vh, 4.5rem) 0 clamp(3.5rem, 10vh, 6rem);
+}
+
+h2 {
+  margin: 0 0 1rem;
+  color: var(--n6);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.intro h2 {
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+}
+
+p {
+  margin: 0 0 0.9rem;
+  max-width: 40rem;
+}
+
+section {
+  margin-bottom: clamp(3rem, 8vh, 5rem);
+}
+
+.work {
+  max-width: 40rem;
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--n1);
+  list-style: none;
+}
+
+.work li {
+  padding: 1.1rem 0 1.2rem;
+  border-bottom: 2px solid var(--n1);
+}
+
+.work p {
+  margin: 0.3rem 0 0;
+}
+
+.work .meta {
+  color: var(--n9);
+  font-size: 0.875rem;
+}
+
+#inside a {
+  color: var(--n8);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+#inside a:hover {
+  color: var(--n13);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+}
+
+@media (max-width: 760px) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .intro canvas {
+    order: -1;
+    max-width: 100%;
+  }
+}
