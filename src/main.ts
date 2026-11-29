@@ -1,5 +1,5 @@
 import './style.css'
-import { createFire, paintFrame } from './den'
+import { createDen } from './den'
 import { Layer, PACKED, bayer, clamp, remap } from './pixel'
 import { createScene } from './scene'
 
@@ -13,28 +13,51 @@ const root = document.documentElement
 const sceneCanvas = document.querySelector<HTMLCanvasElement>('#scene')!
 const wipeCanvas = document.querySelector<HTMLCanvasElement>('#wipe')!
 const denCanvas = document.querySelector<HTMLCanvasElement>('#den')!
-const fireCanvas = document.querySelector<HTMLCanvasElement>('#fire')!
 const caveButton = document.querySelector<HTMLButtonElement>('#cave')!
 const inside = document.querySelector<HTMLElement>('#inside')!
 
 const hello = document.querySelector<HTMLElement>('#hello')!
 const helloNote = document.querySelector<HTMLElement>('#hello-note')!
 const punch = document.querySelector<HTMLElement>('.punch')!
-const clickNote = helloNote.textContent ?? ''
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const touch = window.matchMedia('(hover: none)').matches
 
 const scene = createScene(sceneCanvas)
 let wipe: Layer
-let paintFire: (time: number) => void = () => undefined
+const den = createDen(denCanvas)
+const blocks = Array.from(inside.querySelectorAll<HTMLElement>(':scope > header, :scope > section'))
 let view: View = 'outside'
 let hover = 0
 let hoverGoal = 0
 let started = 0
 let swapped = false
-let fireVisible = false
+let denDrawn = { tick: -1, scroll: -1 }
+let lit = -1
 let wipeDirty = false
 let drawn = { tick: -1, hover: 9 }
+
+const measure = () => {
+  const limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  den.setMarks(blocks.map((block) => clamp(block.offsetTop + block.offsetHeight / 2 - den.anchor(), 0, limit)))
+}
+
+const paintDen = (time: number) => {
+  denDrawn.scroll = window.scrollY
+  den.draw(window.scrollY, time)
+  let nearest = 0
+  let best = Infinity
+  den.stops().forEach((stop, i) => {
+    const gap = Math.abs(window.scrollY - stop)
+    if (gap < best) {
+      best = gap
+      nearest = i
+    }
+  })
+  if (nearest !== lit) {
+    lit = nearest
+    blocks.forEach((block, i) => block.toggleAttribute('data-lit', i === nearest))
+  }
+}
 
 const setView = (next: View) => {
   view = next
@@ -49,14 +72,16 @@ const layout = () => {
   wipe = new Layer(W, H, wipeCanvas)
   wipeCanvas.style.width = `${W * unit}px`
   wipeCanvas.style.height = `${H * unit}px`
-  paintFrame(denCanvas, window.innerWidth, window.innerHeight, unit)
-  paintFire = createFire(fireCanvas, unit)
+  den.build(window.innerWidth, window.innerHeight, unit, parseFloat(getComputedStyle(root).fontSize))
+  inside.style.setProperty('--pad-right', `${den.padRight()}px`)
+  if (root.dataset.view === 'inside') measure()
   drawn = { tick: -1, hover: 9 }
   const point = scene.cavePoint()
   caveButton.style.width = `${point.size}px`
   caveButton.style.height = `${point.size}px`
   caveButton.style.transform = `translate(${point.x - point.size / 2}px, ${point.y - point.size / 2}px)`
 }
+
 
 const paintWipe = (warm: number, dark: number, hole: number, cover: number) => {
   const { W, H } = scene.size()
@@ -90,7 +115,7 @@ const zoom = (k: number) => {
 
 const greet = (direct: boolean) => {
   const line = direct ? 'You came straight in.' : touch ? 'You knew where to tap.' : 'You knew where to click.'
-  helloNote.textContent = direct ? 'You skipped the mountains. Fair. The door back to them is the button above.' : clickNote
+  helloNote.hidden = direct
   punch.hidden = direct
   hello.setAttribute('aria-label', line)
   const typed = document.createElement('span')
@@ -116,6 +141,8 @@ const showInside = (direct = false) => {
   window.scrollTo(0, 0)
   history.replaceState(null, '', '#cave')
   inside.focus({ preventScroll: true })
+  measure()
+  paintDen(performance.now() / 1000)
 }
 
 const showOutside = () => {
@@ -200,9 +227,9 @@ const frame = (ms: number) => {
       drawn = { tick, hover }
       scene.draw(now, hover)
     }
-  } else if (fireVisible && tick !== drawn.tick) {
-    drawn.tick = tick
-    paintFire(now)
+  } else if (tick !== denDrawn.tick || window.scrollY !== denDrawn.scroll) {
+    denDrawn.tick = tick
+    paintDen(now)
   }
   requestAnimationFrame(frame)
 }
@@ -231,11 +258,15 @@ window.addEventListener('resize', () => {
     layout()
   })
 })
-new IntersectionObserver((entries) => {
-  fireVisible = entries.some((entry) => entry.isIntersecting)
-}).observe(fireCanvas)
-
+const ua = navigator.userAgent
+const zimu = document.querySelector<HTMLAnchorElement>('#zimu')
+const zimuMeta = document.querySelector<HTMLElement>('#zimu-meta')
+if (zimu && zimuMeta && /Firefox\//.test(ua)) {
+  zimu.href = 'https://addons.mozilla.org/firefox/addon/zimu/'
+  zimuMeta.textContent = 'Browser extension · Firefox'
+} else if (zimuMeta && /Chrome\/|Chromium\/|Edg\//.test(ua)) {
+  zimuMeta.textContent = 'Browser extension · Chrome'
+}
 layout()
 if (location.hash === '#cave') showInside(true)
-if (reduced) paintFire(0)
 requestAnimationFrame(frame)

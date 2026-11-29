@@ -9,6 +9,14 @@
       content="Trogui, product engineer. Go into the cave to see the work."
     />
     <title>Trogui</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://trogui.dev/" />
+    <meta property="og:title" content="Trogui, product engineer" />
+    <meta property="og:description" content="Go into the cave to see the work." />
+    <meta property="og:image" content="https://trogui.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <canvas id="scene" aria-hidden="true"></canvas>
@@ -24,56 +32,34 @@
       <header class="intro">
         <div>
           <h2 id="hello">You knew where to click.</h2>
-          <p class="lead" id="hello-note">Nobody told you. No menu, no instructions, no pop-up. One warm light on a cold screen was enough.</p>
-          <p class="lead punch">That was not luck. That was a product decision.</p>
+          <p class="lead" id="hello-note">Nobody told you. One warm light on a cold screen was enough.</p>
+          <p class="lead punch">Somebody designed that. Hi.</p>
         </div>
-        <canvas id="fire" aria-hidden="true"></canvas>
       </header>
       <section aria-labelledby="me">
-        <h2 id="me">You want software that people understand the first time? Here I am.</h2>
-        <p>I am Alberto, a product engineer. Online I go by Trogui.</p>
-        <p>I decide what a product must do, and then I build it. Mostly frontend. Backend when the feature needs it.</p>
-      </section>
-      <section aria-labelledby="rules">
-        <h2 id="rules">How I decide</h2>
-        <ul class="rules">
-          <li>
-            <h3>One screen, one job.</h3>
-            <p>If a screen needs a manual, the screen is wrong.</p>
-          </li>
-          <li>
-            <h3>Fast is a feature.</h3>
-            <p>This page is under 10 kB and uses no libraries. I count these things.</p>
-          </li>
-          <li>
-            <h3>Numbers with context.</h3>
-            <p>I say what I measured and what I did not.</p>
-          </li>
-        </ul>
+        <h2 id="me">Who lives here</h2>
+        <p>I am Alberto. Online I go by Trogui.</p>
+        <p>By day I am a product engineer: I decide what a product must do, and then I build it. At night I build small tools for the things I like: Mandarin and Pokémon VGC.</p>
+        <p class="rule"><strong>Fast is a feature.</strong> The code of this page is under 10 kB gzipped and uses no libraries. I count these things.</p>
       </section>
       <section aria-labelledby="work">
         <h2 id="work">Things I built</h2>
         <ul class="work">
           <li>
-            <a href="#">Zimu</a>
+            <a href="https://lifeorb.io" target="_blank" rel="noopener">Life Orb</a>
+            <p>Most VGC numbers change nothing. Life Orb finds the ones that do: damage calcs, usage stats and Speed tiers for Pokémon Champions doubles.</p>
+            <p class="meta">Web app · TypeScript, React · live</p>
+          </li>
+          <li>
+            <a id="zimu" href="https://chromewebstore.google.com/detail/fhaolipaljcidbkffjllgghddpbdgmom" target="_blank" rel="noopener">Zimu</a>
             <p>Language apps take you out of the show. Zimu puts the lesson inside it: Chinese subtitles, pinyin and a dictionary on the video that you already watch.</p>
-            <p class="meta">Browser extension for Chrome and Firefox</p>
-          </li>
-          <li>
-            <a href="#">EV Discovery</a>
-            <p>Most damage numbers change nothing. This tool finds the thresholds that change a decision in Pokémon VGC.</p>
-            <p class="meta">Analysis tool</p>
-          </li>
-          <li>
-            <a href="#">Agent cockpit</a>
-            <p>Many AI agents work for me at the same time. This panel shows what each one does. I decide, they type.</p>
-            <p class="meta">Developer tooling, built on existing tools</p>
+            <p class="meta" id="zimu-meta">Browser extension · Chrome and Firefox</p>
           </li>
         </ul>
       </section>
       <section aria-labelledby="contact">
-        <h2 id="contact">You found a cave. An email is easier.</h2>
-        <p class="links"><a href="#">Email</a><a href="#">GitHub</a><a href="#">LinkedIn</a></p>
+        <h2 id="contact">More of my stuff</h2>
+        <p class="links"><a href="https://github.com/trogui" target="_blank" rel="noopener">GitHub</a></p>
       </section>
       <button class="leave" type="button">Back outside</button>
     </main>
