@@ -116,7 +116,7 @@ const zoom = (k: number) => {
 const greet = (direct: boolean) => {
   const line = direct ? 'You came straight in.' : touch ? 'You knew where to tap.' : 'You knew where to click.'
   helloNote.hidden = direct
-  punch.hidden = direct
+  punch.textContent = direct ? "Hi, I'm Alberto." : "Not an accident. Hi, I'm Alberto."
   hello.setAttribute('aria-label', line)
   const typed = document.createElement('span')
   const rest = document.createElement('span')

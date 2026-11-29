@@ -154,7 +154,6 @@ html[data-view='leaving'] .cave {
 h2,
 .leave,
 .punch,
-.rule strong,
 .work .meta,
 .work .name,
 #inside a {
@@ -206,10 +205,6 @@ h2 {
 .punch {
   color: var(--n13);
   font-weight: 700;
-}
-
-.rule strong {
-  color: var(--n6);
 }
 
 p {

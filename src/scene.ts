@@ -184,12 +184,10 @@ export function createScene(canvas: HTMLCanvasElement) {
       ctx.fillStyle = hex(life < 0.4 ? 13 : life < 0.75 ? 12 : 11)
       ctx.fillRect(x, y, 1, 1)
     }
-    const tipY = cave.floor - cave.h - 6 + Math.round(Math.sin(time * 4))
-    ctx.fillStyle = hex(6)
-    for (let row = 0; row < 3; row++) ctx.fillRect(cave.x - row, tipY - row, row * 2 + 1, 1)
     if (hover > 0.5) {
+      ctx.fillStyle = hex(6)
       const labelWidth = textWidth('ENTER', 1, 1)
-      drawText((x, y) => ctx.fillRect(x, y, 1, 1), 'ENTER', cave.x - Math.floor(labelWidth / 2), tipY - 4 - GLYPH_HEIGHT - 2, 1, 1)
+      drawText((x, y) => ctx.fillRect(x, y, 1, 1), 'ENTER', cave.x - Math.floor(labelWidth / 2), cave.floor - cave.h - GLYPH_HEIGHT - 6, 1, 1)
     }
     ctx.drawImage(front.canvas, 0, 0)
   }
