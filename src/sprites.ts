@@ -1,7 +1,7 @@
 type Context = CanvasRenderingContext2D
 
 const colors: Record<string, string> = {
-  d: '#101931', n: '#263153', b: '#395888', c: '#5d93c7', a: '#8bdaf1', i: '#c6f7ff',
+  k: '#f8fafc', t: '#ff2e1f', n: '#263153', b: '#395888', c: '#5d93c7', a: '#8bdaf1', i: '#c6f7ff',
   w: '#fff7dd', y: '#ffcf73', g: '#cd803a', o: '#914535', r: '#ee5c41', s: '#ff9870',
   v: '#483778', p: '#8051c2', l: '#b67aff', m: '#f1b6ff', h: '#735057',
 }
@@ -20,22 +20,10 @@ export function sprite(ctx: Context, x: number, y: number, rows: string[], scale
   })
 }
 
-const helmet = [
-  '...drrrrd..',
-  '..drssrrrd.',
-  '..rssrrrgyd',
-  '..orrrrgwww',
-  '...dyydgyd.',
-  '.roddsyyd..',
-  'rogdbccd..y',
-  'rordbbaacgy',
-  'ooondcbbd..',
-  '.dddggoog..',
-]
-export const steps = [
-  helmet.concat('...dnbbnbd.', '...dbbd.nd.', '...dnn..hhd', '...dhhd....'),
-  helmet.concat('...dnbbnnd.', '...dn..dbd.', '...dhd.db..', '.......dhhd'),
-]
+// Original five-pixel climber. Only the foot moves on the rope.
+export const climberColors = { R: '#bf616a', Y: '#ebcb8b', S: '#d8dee9', B: '#88c0d0', L: '#5e81ac' }
+const climber = ['.RRR.', 'YRRR.', '.SSS.', 'BBBBB', '.BBB.', '.BBB.', '.L.L.']
+export const steps = [climber.concat('.L.L.'), climber.concat('.L...')]
 
 export const crystals = [
   '.........i.......',
@@ -52,76 +40,84 @@ export const crystals = [
 ]
 
 const kino = [
-  '...iiii.....iiii...',
-  '..iaaaac...iaaaac..',
-  '..iaaaab..iaaaab...',
-  '..iaaaab.iaaaab....',
-  '..iaaaabiaaaab.....',
-  '..iaaaaiaaaab......',
-  '..iaaaaaaaab.......',
-  '..iaaaaaaab........',
-  '..iaaaaaaaab.......',
-  '..iaaaacaaaab......',
-  '..iaaaabcaiaab.....',
-  '..iaaaab.caiaab....',
-  '..iaaaab..caaaab...',
-  '..iaaaab...caaaab..',
-  '..caaaab....caaaab.',
-  '...bbbb......bbbb..',
+  'kkkk.....kkkkkkk',
+  'kkkk....kkkkkkk.',
+  'kkkk...kkkkkkk..',
+  'kkkk..kkkkkkk...',
+  'kkkk.kkkkkkk....',
+  'kkkk.kkkkkk.....',
+  'kkkk.kkkkk......',
+  'kkkk.kkkk.......',
+  'kkkk.kkk........',
+  'kkkk.kk.tt......',
+  'kkkk.k.tttt.....',
+  'kkkk..tttttt....',
+  'kkkk.tttttttt...',
+  'kkkk..tttttttt..',
+  'kkkk...tttttttt.',
+  'kkkk....tttttttt',
 ]
 
 const orb = [
-  '......mmmmm......',
-  '....mmlllpplm....',
-  '...mllmmllpplp...',
-  '..mlmwwmllppplp..',
-  '.mlmwwmlllpppplp.',
-  '.mlmwmlllppppplp.',
-  'mllmmlllppppppplv',
-  'mllllllpppppppplv',
-  'mllllppppppppvplv',
-  'lppppppppppvvvplv',
-  'lppppppppvvvvvplv',
-  '.lpppppvvvvvvplv.',
-  '.lppvvvvvvvvvpmv.',
-  '..lpvvvvvvpplmv..',
-  '...plpppplmmmv...',
-  '...yglllllppgy...',
-  '....ogygggygo....',
-  '...gygyyyyygyg...',
-  '..ggooooooooogg..',
+  '.....mmmmm.....',
+  '...mmlllpplm...',
+  '..mlmmlllpplp..',
+  '.mlmwwmllppplp.',
+  '.lmwwmllpppplp.',
+  'mllmmllpppppplv',
+  'mlllllppppppplv',
+  'mlllpppppppvplv',
+  'lppppppppvvvplv',
+  'lppppppvvvvvplv',
+  '.lpppvvvvvvplv.',
+  '.lpvvvvvvvvpmv.',
+  '..plpppplmmmv..',
+  '..yglllllppgy..',
+  '...ogygggygo...',
+  '..gygyyyyygyg..',
+  '.ggooooooooogg.',
 ]
 
-const replay = orb.map((row, i) => {
-  if (i < 4 || i > 12) return row
-  const arrow = 'w'.repeat(1 + Math.round((4 - Math.abs(8 - i)) * 1.4))
-  return row.slice(0, 6) + arrow + 'v' + row.slice(7 + arrow.length)
-})
+const replay = [
+  '....mmmmm....',
+  '..mmlllpplm..',
+  '.mlmmlpppplp.',
+  '.lmllwpppplp.',
+  'mlllpwwpppplv',
+  'mllppwwwwpplv',
+  'llpppwwwwwplv',
+  'lpppvwwwwvplv',
+  'lppvvwwvvvplv',
+  '.lpvvwvvvpmv.',
+  '..plppplmmv..',
+  '..ygllllpgy..',
+  '...ogygygo...',
+  '..gygyyygyg..',
+  '.ggooooooogg.',
+]
 
 const zimu = [
-  '...yyyyyyyyyyyyyg..',
-  '..ywwwwwwwwwwwwyg..',
-  '.gyyyyyyyyyyyyygo..',
-  '.orrrrrrrrrrrrrog..',
-  '.orrroorrwrrrrrog..',
-  '.orrroorrwwrrrrog..',
-  '.orrrowwwwwwwwrog..',
-  '.orrrowrrrrrrwrog..',
-  '.orrroorwwwwrrrog..',
-  '.orrroorrrwrrrrog..',
-  '.orrroorrwrrrrrog..',
-  '.orrrowwwwwwwwrog..',
-  '.orrroorrwrrrrrog..',
-  '.orrroorwwrrrrrog..',
-  '.orrroorrrrrrrrog..',
-  '.oyyyyyyyyyyyyyo...',
-  '.gywwwwwccwwwwwg...',
-  '.ogyyyyyccyyyyygo..',
-  '..oooooocboooooo...',
-  '........cb.........',
+  '.sysssssssssssss.',
+  'srorrrrrrrrrrrrro',
+  'ygorrrrrrrrrrrrro',
+  'srorrrrrrwrrrrrro',
+  'srorrwwwwwwwwwrro',
+  'srorrwrrrrrrrwrro',
+  'srorrrrwwwwwrrrro',
+  'srorrrrrrrwrrrrro',
+  'srorrrrrrwrrrrrro',
+  'srorrwwwwwwwwwrro',
+  'srorrrrrrwrrrrrro',
+  'srorrrrrwwrrrrrro',
+  'ygorrrrrrrrrrrrro',
+  'srorrrrrrrrrrrrro',
+  'ogooooooooooooooo',
+  'oywwwwwcawwwwwwyo',
+  'ogyyyyycbyyyyyygo',
+  '.oooooocbooooooo.',
 ]
 
-const flag = [
+export const flag = [
   '...y.............',
   '...gssrrr........',
   '...grrrrsrrr..rs.',
@@ -135,11 +131,11 @@ const flag = [
   '..hgh............',
 ]
 
-export const finds = [
-  { rows: crystals, tint: '#66c4ed' },
-  { rows: kino, tint: '#6ecdf8' },
-  { rows: orb, tint: '#ae72ff' },
-  { rows: replay, tint: '#ae72ff' },
-  { rows: zimu, tint: '#fb9160' },
-  { rows: flag, tint: '#ff9d67' },
-]
+export const projects = {
+  kino: { rows: kino, tint: '#ff7159' },
+  orb: { rows: orb, tint: '#b496ea' },
+  replays: { rows: replay, tint: '#b496ea' },
+  zimu: { rows: zimu, tint: '#e59a58' },
+}
+
+export type Project = keyof typeof projects

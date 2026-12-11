@@ -10,6 +10,8 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
   const bg = scenery.getContext('2d')!
   const aurora = document.createElement('canvas')
   const ribbon = aurora.getContext('2d')!
+  const title = document.createElement('canvas')
+  const letters = title.getContext('2d')!
   let w = 0,
     h = 0,
     lake = 0,
@@ -17,6 +19,7 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     floor = 0,
     radius = 0
   let unit = 1
+  const water: { left: number; right: number; shift: number }[] = []
 
   function pine(x: number, ground: number, height: number, color: string) {
     bg.fillStyle = color
@@ -69,10 +72,12 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     const size = Math.max(1, Math.min(round(h / 74), Math.floor((w * 0.79) / textWidth('TROGUI', 1, 2))))
     const titleY = round(h * (w < h ? 0.15 : 0.115))
     const roleY = titleY + 9 * size + 1
+    title.width = w
+    title.height = roleY + 7
     function lettering(text: string, scale: number, gap: number, y: number, color: string) {
       const x = round((w - textWidth(text, scale, gap)) / 2)
-      bg.fillStyle = color
-      drawText((u, v) => bg.fillRect(u, v, 1, 1), text, x, y, scale, gap)
+      letters.fillStyle = color
+      drawText((u, v) => letters.fillRect(u, v, 1, 1), text, x, y, scale, gap)
     }
     lettering('TROGUI', size, 2, titleY + 1, '#46668b')
     lettering('TROGUI', size, 2, titleY, '#93b7d9')
@@ -170,6 +175,7 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
       const x = round(t * w)
       pine(x, bank[x] + 6, round(h * height), '#121e31')
     }
+    paintLake(bank)
   }
 
   function build(width: number, height: number, pixel: number) {
@@ -184,9 +190,6 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     door = round(w * (w < h ? 0.68 : 0.76))
     radius = Math.max(6, round(Math.min(h * 0.045, w * 0.073)))
     landscape()
-    // Reflect one idle frame so the lake stays still as the fire and sky change.
-    draw(0, 0)
-    paintLake()
   }
 
   function cavePoint() {
@@ -202,27 +205,20 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
       facet(ctx, color, points.map((n, i) => (i % 2 ? y : x) + n * s))
   }
 
-  // The rock lip, the recessed arch and the fire approach at different speeds.
-  function entrance(x: number, y: number, scale: number, time: number, heat: number, travel: number) {
+  function entrance(x: number, y: number, scale: number, time: number, heat: number) {
     const rock = rockAt(x, y, radius * scale / 10)
     const outline = [-17, 0, -16, -11, -11, -19, -4, -24, 5, -25, 13, -20, 17, -10, 16, 0]
     const mouth = [-14, 0, -13, -10, -9, -17, -3, -21, 4, -22, 10, -18, 14, -9, 13, 0]
     const pulse = noise(time * 6, 8)
     const glow = 0.45 + 0.18 * pulse + heat * 0.36
     ctx.save()
-    ctx.globalAlpha = 1 - remap(travel, 0.48, 0.94)
     rock('#23344f', -28, 1, -22, -9, -10, -24, 1, -29, 13, -26, 22, -17, 31, 1)
     rock('#354b67', -24, -6, -11, -23, 0, -29, 11, -27, 1, -25, -9, -20)
     rock('#111d31', -2, -22, 12, -25, 19, -20, 28, -5, 24, -6, 21, 0, 0, 0)
     rock('#2e415d', 14, -21, 20, -23, 30, -15, 22, -15, 20, -10)
     rock('#0e1728', ...outline)
     rock('#0a1020', ...mouth)
-    // Open the actual silhouette onto the interior canvas.
-    ctx.globalCompositeOperation = 'destination-out'
-    ctx.globalAlpha = remap(travel, 0.32, 0.74)
-    rock('#000', ...mouth, 10, 3, 5, 5, -4, 4, -11, 6)
-    ctx.globalCompositeOperation = 'source-over'
-    ctx.globalAlpha = glow * (1 - remap(travel, 0.48, 0.87))
+    ctx.globalAlpha = glow
     rock('#55303a', -18, 3, -17, -5, -13, -9, -12, 0, -15, 2)
     rock('#8b493b', -17, 0, -14, -13, -10, -17, -12, -9, -11, 0)
     rock('#ff9945', -14, 0, -14, -5, -12, -10, -11, -5, -12, 0)
@@ -242,10 +238,9 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     ctx.restore()
   }
 
-  function shelf(x: number, y: number, scale: number, heat: number, travel: number) {
+  function shelf(x: number, y: number, scale: number, heat: number) {
     const rock = rockAt(x, y, radius * scale / 10)
     ctx.save()
-    ctx.globalAlpha = 1 - remap(travel, 0.5, 0.86)
     rock('#101a2d', -36, 8, -26, 1, -12, -1, 17, -1, 32, 4, 11, 5, 3, 10)
     rock('#32445c', -36, 7, -25, 0, -11, -2, 20, -1, 24, 2, -10, 3, -26, 4)
     rock('#714045', -23, 2, -13, -2, 13, -2, 21, 1, 1, 2, -9, 4)
@@ -258,33 +253,65 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     // The light follows the broken path, starting at the logs.
     const steps = [[-11, 2, 8], [-15, 4, 7], [-22, 6, 9], [-27, 8, 6], [-34, 10, 7]]
     steps.forEach(([u, v, length], i) => {
-      ctx.globalAlpha = remap(heat, i * 0.14, 0.4 + i * 0.14) * (1 - remap(travel, 0.25, 0.6))
+      ctx.globalAlpha = remap(heat, i * 0.14, 0.4 + i * 0.14)
       rock(i < 2 ? '#ffb557' : '#bf693d', u, v + 1, u + 2, v, u + length, v, u + length - 2, v + 1)
     })
     ctx.restore()
   }
 
-  function paintLake() {
-    for (let y = lake; y < h; y++) {
-      const depth = y - lake
-      const wave = hash(y + 17)
-      const offset = round((wave - 0.5) * (4 + depth * 0.38))
-      bg.fillStyle = '#1c2a43'
-      bg.fillRect(0, y, w, 1)
-      const reflected = lake - 1 - round(depth * 1.28)
-      bg.drawImage(canvas, 0, reflected, w, 1, offset, y, w, 1)
-      bg.fillStyle = '#314b72'
-      bg.globalAlpha = 0.28 + 0.58 * wave
-      bg.fillRect(0, y, w, 1)
-      bg.globalAlpha = 1
-      const shore = round(w * (0.025 + 0.18 * (depth / (h - lake)) ** 1.6) + noise(y * 0.32, 4) * 9)
-      bg.fillStyle = '#587293'
-      bg.fillRect(shore - 3, y, 4, 1)
-      bg.fillRect(w - round(shore * 0.6), y, 4, 1)
-      bg.fillStyle = '#111d30'
-      bg.fillRect(0, y, shore, 1)
-      bg.fillRect(w, y, -round(shore * 0.6), 1)
+  function paintLake(bank: Int16Array) {
+    const depth = h - lake
+    const blue = bg.createLinearGradient(0, lake, 0, h)
+    blue.addColorStop(0, '#3a587c')
+    blue.addColorStop(0.36, '#2b4467')
+    blue.addColorStop(1, '#1b304e')
+    bg.fillStyle = blue
+    bg.fillRect(0, lake, w, depth)
+
+    bg.fillStyle = '#678db488'
+    for (let x = 0; x < w; x++) {
+      if (bank[x] >= lake) bg.fillRect(x, lake, 1, 1)
     }
+    for (const [u, v, length] of [
+      [0.23, 0.08, 0.11], [0.39, 0.06, 0.06], [0.52, 0.13, 0.1],
+      [0.41, 0.28, 0.08], [0.37, 0.28, 0.02], [0.31, 0.34, 0.05],
+      [0.52, 0.56, 0.06], [0.59, 0.56, 0.02], [0.46, 0.64, 0.04],
+    ]) {
+      bg.fillStyle = v < 0.2 ? '#6f9ac544' : '#6f9ac530'
+      bg.fillRect(round(w * u), lake + round(depth * v), round(w * length), 1)
+    }
+
+    water.length = 0
+    for (let y = lake; y < h; y++) {
+      const t = (y - lake) / depth
+      const left = round(w * (0.025 + 0.18 * t ** 1.6) + noise(y * 0.32, 4) * 9)
+      const right = w - round(left * 0.6)
+      bg.fillStyle = '#344968'
+      bg.fillRect(left, y, 2, 1)
+      bg.fillRect(right, y, -2, 1)
+      bg.fillStyle = '#111d30'
+      bg.fillRect(0, y, left, 1)
+      bg.fillRect(right, y, w - right, 1)
+      const shift = round((noise(t * 11, 12) - 0.5) * (2 + 3 * t))
+      water.push({ left: left + 2, right: right - 2, shift })
+    }
+  }
+
+  // The surface stays still. Each band reflects the current frame above the waterline.
+  function reflect(x: number, waterline: number, scale: number, opacity: number) {
+    ctx.save()
+    for (let row = 0; row < h - waterline; row++) {
+      const i = Math.floor(row / scale)
+      const band = water[i]
+      if (!band) break
+      const left = Math.max(0, round(x + (band.left - door) * scale))
+      const right = Math.min(w, round(x + (band.right - door) * scale))
+      const sourceY = waterline - 1 - round(row * 1.16)
+      const shift = round(band.shift * scale)
+      ctx.globalAlpha = opacity * (0.56 - 0.23 * i / water.length)
+      ctx.drawImage(canvas, left + shift, sourceY, right - left, 1, left, waterline + row, right - left, 1)
+    }
+    ctx.restore()
   }
 
   function draw(time: number, hover: number, travel = 0, landing?: Camp) {
@@ -292,17 +319,15 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
       const t = remap(travel, a, b)
       return t * t * (3 - 2 * t)
     }
-    const scale = 1 + 4 * ease(0, 0.74)
-    const near = 1 + 1.12 * ease(0, 0.48) * (1 - ease(0.48, 1))
     const target = landing ?? { x: door, y: floor, size: radius }
-    const pan = Math.min(w * 0.13, (w - target.x) * 0.82)
-    const x = round(door + (target.x - door) * ease(0, 0.74) - pan * (near - 1))
-    const y = round(floor + (target.y - floor) * ease(0.2, 1))
-    const heat = Math.max(hover, ease(0, 0.21)) * (1 - ease(0.3, 0.9))
+    const glide = ease(0.12, 1)
+    const x = round(door + (target.x - door) * ease(0.1, 0.78))
+    const y = round(floor + (target.y - floor) * glide)
+    const size = radius + (target.size - radius) * glide
+    const heat = Math.max(hover, ease(0, 0.21)) * (1 - ease(0.26, 0.78))
+    const scale = 1 + 2.5 * ease(0.06, 0.82)
 
-    ctx.clearRect(0, 0, w, h)
     ctx.save()
-    ctx.globalAlpha = 1 - ease(0.38, 0.8)
     ctx.translate(x, y)
     ctx.scale(scale, scale)
     ctx.drawImage(scenery, -door, -floor)
@@ -312,22 +337,38 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     ctx.drawImage(aurora, -door, -floor)
     ctx.restore()
 
+    const fade = ease(0, 0.21)
+    ctx.globalAlpha = 1 - fade
+    ctx.drawImage(title, 0, -round(h * 0.025 * fade))
+    ctx.globalAlpha = 1
+    entrance(x, y, scale, time, heat)
+    shelf(x, y, scale, heat)
+
+    if (landing) {
+      // The valley falls into shadow before the rocks nearest the fire.
+      const shade = ctx.createRadialGradient(x, y, size, x, y, size * 9)
+      shade.addColorStop(0, `rgba(16, 27, 48, ${ease(0.29, 0.64)})`)
+      shade.addColorStop(1, `rgba(16, 27, 48, ${ease(0.08, 0.52)})`)
+      ctx.fillStyle = shade
+      ctx.fillRect(0, 0, w, h)
+      // Both ledges share the same anchor. Draw the flame only once.
+      ctx.globalAlpha = ease(0.38, 0.88)
+      const dx = x - landing.x
+      const dy = y - landing.y
+      // Extend the ceiling and rope to the top during the descent.
+      if (dy > 0) ctx.drawImage(interior, 0, 0, w, 1, dx, 0, w, dy)
+      ctx.drawImage(interior, dx, dy)
+      ctx.globalAlpha = 1
+    }
+    const waterline = y + round((lake - floor) * scale)
     ctx.save()
     ctx.beginPath()
-    ctx.rect(0, 0, w, travel ? h : lake)
+    ctx.rect(0, 0, w, waterline)
     ctx.clip()
-    entrance(x, y, scale + ease(0.34, 1) * w / radius * 0.68, time, heat, travel)
-    shelf(x, y, scale, heat, travel)
-    if (landing) {
-      // Register both views at the same log, so the fire never slides across the ledge.
-      ctx.globalCompositeOperation = 'destination-over'
-      ctx.drawImage(interior, x - landing.x * near, y - landing.y * near, w * near, h * near)
-      ctx.globalCompositeOperation = 'source-over'
-    }
-    const size = radius + (target.size - radius) * ease(0.22, 0.6)
-    light(ctx, x, y, size * near * 2.4, '#fa7329', 0.12 * heat)
-    campfire(ctx, { x, y, size: size * near }, time, heat)
+    light(ctx, x, y, size * 2.4, '#fa7329', 0.12 * heat)
+    campfire(ctx, { x, y, size }, time, heat)
     ctx.restore()
+    if (travel < 0.48) reflect(x, waterline, scale, 1 - ease(0.25, 0.48))
   }
 
   return { build, draw, cavePoint, valley: scenery }

@@ -2,11 +2,12 @@ import './style.css'
 import { createDen } from './den'
 import { clamp } from './pixel'
 import { createScene } from './scene'
+import type { Project } from './sprites'
 
 type View = 'outside' | 'entering' | 'inside' | 'leaving'
 
-const ENTER_MS = 1550
-const LEAVE_MS = 1150
+const ENTER_MS = 1050
+const LEAVE_MS = 850
 
 const root = document.documentElement
 const sceneCanvas = document.querySelector<HTMLCanvasElement>('#scene')!
@@ -22,7 +23,11 @@ const touch = window.matchMedia('(hover: none)').matches
 
 const scene = createScene(sceneCanvas, denCanvas)
 const den = createDen(denCanvas, scene.valley)
-const landmarks = inside.querySelectorAll<HTMLElement>('.intro, [aria-labelledby="me"], .work li, [aria-labelledby="contact"]')
+const work = inside.querySelector<HTMLElement>('.work')!
+const rows = work.querySelectorAll<HTMLElement>('[data-project]')
+let activeRow: HTMLElement | null = null
+let moving = false
+let resizeQueued = false
 let view: View = 'outside'
 let hover = 0
 let hoverGoal = 0
@@ -31,7 +36,32 @@ let lastFrame = 0
 let drawn = { tick: -1, hover: -1, scroll: -1 }
 
 const measure = () => {
-  den.setMarks(Array.from(landmarks, (element) => element.offsetTop + element.offsetHeight / 2))
+  const center = (element: Element) => {
+    const box = element.getBoundingClientRect()
+    return box.top + window.scrollY + box.height / 2
+  }
+  const headings = {} as Record<Project, number>
+  for (const row of rows) {
+    const key = row.dataset.project as Project
+    headings[key] = center(row.querySelector('h3')!)
+  }
+  den.setMarks(
+    center(inside.querySelector('.intro')!),
+    center(inside.querySelector('[aria-labelledby="me"]')!),
+    headings,
+    center(inside.querySelector('[aria-labelledby="contact"]')!),
+  )
+  const { targetX, symbolSize } = den.positionProjects(scene.cavePoint(), root.clientWidth)
+  work.style.setProperty('--icon-offset', `${targetX - work.getBoundingClientRect().right}px`)
+  work.style.setProperty('--symbol-size', `${symbolSize}px`)
+}
+
+const highlight = (row: HTMLElement | null) => {
+  if (row === activeRow) return
+  activeRow?.removeAttribute('data-lit')
+  activeRow = row
+  activeRow?.setAttribute('data-lit', '')
+  drawn.tick = -1
 }
 
 const setView = (next: View) => {
@@ -43,18 +73,21 @@ const layout = () => {
   const dpr = window.devicePixelRatio || 1
   const unit = Math.max(1, Math.round(Math.min(innerHeight / 208, innerWidth / 136) * dpr)) / dpr
   scene.build(window.innerWidth, window.innerHeight, unit)
-  den.build(window.innerWidth, window.innerHeight, unit, parseFloat(getComputedStyle(root).fontSize))
-  inside.style.setProperty('--ledge-height', 34 * unit + 'px')
-  inside.style.setProperty('--pad-right', `${den.padRight()}px`)
+  const rem = parseFloat(getComputedStyle(root).fontSize)
+  const padRight = den.build(window.innerWidth, window.innerHeight, unit, rem)
+  inside.style.setProperty('--ledge-height', 27 * unit + 'px')
+  inside.style.setProperty('--pad-right', `${padRight}px`)
   if (view !== 'outside') {
     measure()
     den.draw(window.scrollY, reduced ? 0 : performance.now() / 1000, view === 'inside')
   }
   drawn.tick = -1
   const point = scene.cavePoint()
-  caveButton.style.width = `${point.size}px`
+  // Trim up to 20px per side to avoid project hovers when the cave opens.
+  const hitWidth = Math.max(48, point.size - 40)
+  caveButton.style.width = `${hitWidth}px`
   caveButton.style.height = `${point.size}px`
-  caveButton.style.transform = `translate(${point.x - point.size / 2}px, ${point.y - point.size / 2}px)`
+  caveButton.style.transform = `translate(${point.x - hitWidth / 2}px, ${point.y - point.size / 2}px)`
 }
 
 const prepareGreeting = (direct: boolean) => {
@@ -115,6 +148,7 @@ const enter = () => {
 
 const leave = async () => {
   if (view !== 'inside' || inside.inert) return
+  highlight(null)
   if (reduced) {
     showOutside()
     return
@@ -135,6 +169,10 @@ const leave = async () => {
 }
 
 const frame = (ms: number) => {
+  if (resizeQueued) {
+    resizeQueued = false
+    layout()
+  }
   const now = reduced ? 0 : ms / 1000
   const tick = Math.floor(now * 12)
   const elapsed = ms - lastFrame
@@ -156,9 +194,10 @@ const frame = (ms: number) => {
       drawn = { tick, hover, scroll: 0 }
       scene.draw(now, hover)
     }
-  } else if (tick !== drawn.tick || window.scrollY !== drawn.scroll) {
+  } else if (moving || tick !== drawn.tick || window.scrollY !== drawn.scroll) {
     drawn = { tick, hover, scroll: window.scrollY }
-    den.draw(window.scrollY, now)
+    const active = activeRow?.dataset.project as Project | undefined
+    moving = den.draw(window.scrollY, now, true, active, reduced ? 0 : elapsed)
   }
   requestAnimationFrame(frame)
 }
@@ -174,18 +213,20 @@ document.querySelectorAll('.leave').forEach((button) => button.addEventListener(
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') leave()
 })
-inside.addEventListener('click', (event) => {
-  const link = event.target instanceof Element ? event.target.closest('a[href="#"]') : null
-  if (link) event.preventDefault()
-})
-let resizeQueued = false
-window.addEventListener('resize', () => {
-  if (resizeQueued) return
-  resizeQueued = true
-  requestAnimationFrame(() => {
-    resizeQueued = false
-    layout()
+for (const row of rows) {
+  const link = row.querySelector('a')!
+  link.addEventListener('pointermove', () => highlight(row))
+  link.addEventListener('pointerdown', () => highlight(row))
+  link.addEventListener('pointerleave', (event) => {
+    if (activeRow === row && event.pointerType !== 'touch' && !link.matches(':focus-visible')) highlight(null)
   })
+  link.addEventListener('focus', () => highlight(row))
+  link.addEventListener('blur', () => {
+    if (activeRow === row) highlight(null)
+  })
+}
+window.addEventListener('resize', () => {
+  resizeQueued = true
 })
 const ua = navigator.userAgent
 const zimu = document.querySelector<HTMLAnchorElement>('#zimu')

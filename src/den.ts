@@ -1,15 +1,17 @@
 import { campfire } from './fire'
-import { clamp, drawText, facet, hash, light, noise, ridge, textWidth } from './pixel'
-import { crystals, finds, sprite, steps } from './sprites'
+import { clamp, facet, hash, light, noise, ridge } from './pixel'
+import { climberColors, crystals, flag, projects, sprite, steps, type Project } from './sprites'
 
 const round = Math.round
+const projectKeys = Object.keys(projects) as Project[]
 
 export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
   let w = 0, h = 0, unit = 1
-  let rope = 0, climber = 0, left = 0, shelf = 0, padRight = 0
+  let rope = 0, climber = 0, left = 0, shelf = 0, projectShelf = 0
   let compact = false
-  let marks: number[] = []
+  const markers = {} as Record<Project, number>
+  let bio = 0, links = 0, climberY = 0
 
   function build(width: number, height: number, pixel: number, rem: number) {
     unit = pixel
@@ -24,18 +26,39 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement) 
     left = Math.max(2, round(textLeft / unit) - 6)
     rope = compact ? w - 29 : round(Math.min((textLeft + 48 * rem) / unit, w * 0.69))
     shelf = rope + (compact ? 15 : round(Math.min(42, (w - rope) * 0.35)))
-    const textRight = (rope - (compact ? 13 : 39)) * unit
-    padRight = Math.max(pad, (width + content) / 2 - textRight)
+    const textRight = (rope - 6) * unit
+    const rightEdge = (width + content) / 2
+    return Math.max(pad, rightEdge - textRight)
   }
 
   function camp() {
     return { x: shelf, y: climber + 9, size: compact ? 9 : 14 }
   }
 
-  function setMarks(centers: number[]) {
-    climber = round(Math.min(h * 0.42, centers[0] / unit))
-    marks = centers.map((center) => round(center / unit) + 8)
-    marks[0] = camp().y
+  function setMarks(intro: number, about: number, headings: Record<Project, number>, contact: number) {
+    climber = round(Math.min(h * 0.42, intro / unit))
+    climberY = climber
+    bio = round(about / unit) + 8
+    links = round(contact / unit) + 8
+    for (const key of projectKeys) markers[key] = round(headings[key] / unit)
+  }
+
+  // Keep the entire project column clear of the entrance without moving the camp or text.
+  function positionProjects(cave: { x: number; y: number; size: number }, width: number) {
+    const caveRight = cave.x + cave.size / 2
+    const symbolSize = Math.max(44, Math.min(20 * unit, width - caveRight - 10))
+    const clearance = (cave.size + symbolSize) / 2 + 15
+    const overlaps = Math.abs(shelf * unit - cave.x) < clearance &&
+      projectKeys.some(key => Math.abs(markers[key] * unit - cave.y) < clearance)
+    projectShelf = shelf
+    if (overlaps) {
+      const desired = Math.ceil((caveRight + symbolSize / 2 + 20) / unit)
+      const limit = Math.floor((width - Math.max(9 * unit, symbolSize / 2 + 3)) / unit)
+      projectShelf = Math.max(shelf, Math.min(desired, limit))
+    }
+    // On short landscape screens the minimum tap area can extend past the edge.
+    const targetX = Math.min(projectShelf * unit, width - symbolSize / 2)
+    return { targetX, symbolSize }
   }
 
   function stone(color: string, ...points: number[]) {
@@ -143,10 +166,10 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement) 
     ctx.restore()
   }
 
-  function ledge(x: number, y: number, index: number, tint: string) {
-    const tip = Math.max(rope + 3, x - (compact ? 12 : 17 + round(15 * hash(index + 11))))
+  function ledge(x: number, y: number, index: number, small = false) {
+    const tip = Math.max(rope + 3, x - (small ? 9 : compact ? 12 : 17 + round(15 * hash(index + 11))))
     const end = w + 4
-    const depth = (compact ? 9 : 11) + round(7 * hash(index))
+    const depth = small ? 9 : (compact ? 9 : 11) + round(7 * hash(index))
     const cut = x + 5 + round((w - x) * hash(index + 3) * 0.27)
     const rise = round((w - x) * (0.04 + 0.38 * hash(index + 8)))
     const seam = cut + round((end - cut) * 0.46)
@@ -159,69 +182,86 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement) 
     stone('#111c32', cut - 3, y + 6, cut + 3, y + 4, cut + 9, y + depth)
     stone('#526f8d', tip, y, tip + 6, y - 2, x + 7, y - 2, cut + 4, y, x, y + 2, tip, y + 1)
     stone('#6d89a8', tip, y, x + 7, y - 1, x + 2, y + 1, tip, y + 1)
-    if (!compact) {
+    if (!compact && !small) {
       const r = x + 19 + round(hash(index + 4) * 8)
       stone('#283b54', r - 9, y, r - 5, y - 5, r, y - 5, r + 5, y)
       stone('#436081', r - 9, y, r - 5, y - 5, r, y - 5, r - 5, y)
-      if (index === 0 || index === 4) sprite(ctx, r + 6, y - 2, crystals, 0.8)
-    }
-    light(ctx, x, y - 5, compact ? 15 : 27, tint, 0.36)
-    ctx.fillStyle = tint
-    ctx.fillRect(x - 7, y, 14, 1)
-  }
-
-  function explorer(off: number) {
-    const length = compact ? 12 : 32
-    for (let dx = 1; dx < length; dx++) {
-      const spread = Math.floor(dx / 5)
-      ctx.fillStyle = '#ffdb91'
-      ctx.globalAlpha = 0.48 * (1 - dx / length) ** 2
-      ctx.fillRect(rope + dx, climber - 4 - spread, 1, 1 + spread * 2)
-    }
-    ctx.globalAlpha = 1
-    ctx.fillStyle = '#aa7852'
-    ctx.fillRect(rope, 0, 1, climber + 2)
-    ctx.fillStyle = '#e4ab6e'
-    for (let y = 0; y < climber; y++) {
-      if ((y + off) % 4 !== 0) ctx.fillRect(rope, y, 1, 1)
-    }
-    light(ctx, rope, climber - 4, 9, '#ffa451', 0.44)
-    sprite(ctx, rope - 4, climber + 7, steps[Math.floor(Math.abs(off) / 5) % 2])
-    if (!compact) {
-      const label = round(off / 8) + ' M'
-      ctx.fillStyle = '#607e9c'
-      drawText((x, y) => ctx.fillRect(x, y, 1, 1), label, rope - 13 - textWidth(label, 1, 1), climber - 3, 1, 1)
+      if (index === 0) sprite(ctx, r + 6, y - 2, crystals, 0.8)
     }
   }
 
-  function draw(scroll: number, time: number, showFire = true) {
+  // A single seam in the rock joins both Life Orb shelves.
+  function orbCliff(top: number, bottom: number) {
+    const x = projectShelf + (compact ? 7 : 12)
+    const mid = round((top + bottom) / 2)
+    const end = w + 1
+    stone('#101a2d', x, top, end, top - 4, end, bottom + 6, x - 4, bottom, x, mid)
+    stone('#253150', x - 4, top, x + 7, top, x + 3, mid, x + 6, bottom, x - 6, bottom, x, mid)
+    stone('#473f65', x, top + 5, x + 3, top + 6, x + 1, mid, x - 5, bottom, x - 3, mid + 3)
+    stone('#1c2a43', x + 4, mid, end, top + 2, end, mid + 3, x + 10, bottom)
+  }
+
+  function explorer(off: number, target: number, elapsed: number) {
+    const distance = target - climberY
+    const moving = elapsed > 0 && Math.abs(distance) > 0.4
+    climberY = moving ? target - distance * Math.exp(-elapsed / 80) : target
+    const y = round(climberY)
+    ctx.fillStyle = '#62584e'
+    ctx.fillRect(rope, 0, 1, y)
+    ctx.fillStyle = '#96816a'
+    for (let i = 0; i < y; i++) {
+      if ((i + off) % 5 === 0) ctx.fillRect(rope, i, 1, 1)
+    }
+    light(ctx, rope - 2, y - 2, 7, '#ffb04e', 0.16)
+    sprite(ctx, rope, y + 4, steps[Math.floor((y + off) / 3) % 2], 1, climberColors)
+    return moving
+  }
+
+  function draw(scroll: number, time: number, showFire = true, active?: Project, elapsed = 0) {
     const off = Math.max(0, round(scroll / unit))
     walls(off)
-    marks.forEach((mark, index) => {
-      const y = mark - off
-      if (y < -40 || y > h + 55) return
-      const x = shelf + (compact || !index ? 0 : round(7 * Math.sin(index * 3.8)))
-      const item = finds[index - 1]
-      ledge(x, y, index, item?.tint ?? '#ff9446')
-      if (!index) {
-        if (showFire) campfire(ctx, { ...camp(), y }, time, 0)
-        return
+    ctx.fillStyle = '#111d308e'
+    ctx.fillRect(0, 0, w, h)
+
+    const fire = camp()
+    fire.y -= off
+    if (fire.y > -40) {
+      ledge(shelf, fire.y, 0)
+      light(ctx, shelf, fire.y - 5, compact ? 15 : 27, '#ff9446', 0.36)
+      if (showFire) campfire(ctx, fire, time, 0)
+    }
+    ctx.globalAlpha = 0.55
+    ledge(shelf, bio - off, 1)
+    sprite(ctx, shelf, bio - off, crystals)
+    ledge(shelf, links - off, 6)
+    sprite(ctx, shelf, links - off, flag)
+    ctx.globalAlpha = 1
+
+    const base = (key: Project) => markers[key] - off + round(projects[key].rows.length / 2)
+    orbCliff(base('orb'), base('replays'))
+    let target = climber
+    let nearest = Infinity
+    for (const [index, key] of projectKeys.entries()) {
+      const y = markers[key] - off
+      if (y < -40 || y > h + 40) continue
+      const bottom = base(key)
+      const lit = key === active
+      ctx.globalAlpha = lit ? 0.86 : 0.54
+      ledge(projectShelf, bottom, index + 2, key === 'replays')
+      ctx.globalAlpha = 1
+      if (lit) light(ctx, projectShelf, y, compact ? 14 : 22, projects[key].tint, 0.26)
+      ctx.globalAlpha = lit ? 1 : 0.65
+      sprite(ctx, projectShelf, bottom, projects[key].rows)
+      ctx.globalAlpha = 1
+
+      const gap = Math.abs(y - climber)
+      if (lit || (off > 0 && gap < nearest && gap < h * 0.21)) {
+        nearest = lit ? 0 : gap
+        target = clamp(y, 5, h - 5)
       }
-      const scale = compact ? 0.9 : 1
-      sprite(ctx, x, y, item.rows, scale)
-      const glint = (time * 0.55 + index * 0.34) % 1
-      if (glint < 0.23) {
-        const sy = y - round(item.rows.length * scale)
-        ctx.fillStyle = '#e2faff'
-        ctx.fillRect(x - 7, sy, 1, 1)
-        if (glint < 0.12) {
-          ctx.fillRect(x - 8, sy, 3, 1)
-          ctx.fillRect(x - 7, sy - 1, 1, 3)
-        }
-      }
-    })
-    explorer(off)
+    }
+    return explorer(off, target, elapsed)
   }
 
-  return { build, setMarks, draw, camp, padRight: () => padRight }
+  return { build, setMarks, positionProjects, draw, camp }
 }
