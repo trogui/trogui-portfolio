@@ -1,199 +1,334 @@
-import { GLYPH_HEIGHT, Layer, bayer, clamp, drawText, hash, hex, noise, ridge, textWidth } from './pixel'
+import { campfire, type Camp } from './fire'
+import { drawText, facet, hash, light, noise, remap, ridge, textWidth } from './pixel'
 
-const BODY = [3, 2, 1, 0]
-const RIM = [4, 3, 2, 1]
-const BASE = [0.6, 0.7, 0.8, 0.95]
-const AMP = [0.4, 0.3, 0.2, 0.11]
-const FREQ = [1.15, 1.5, 1.9, 2.6]
-const ROLE = ['PRODUCT ENGINEER']
+const round = Math.round
 
-interface Star {
-  x: number
-  y: number
-  seed: number
-  bright: boolean
-}
-
-const peak = (x: number, seed: number) => Math.pow(clamp((ridge(x, seed) - 0.3) / 0.58, 0, 1), 1.35)
-
-export function createScene(canvas: HTMLCanvasElement) {
+// All distances, including the entrance hit area, use the same square pixel grid.
+export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
-  let W = 0
-  let H = 0
-  let unit = 4
-  let back: Layer
-  let front: Layer
-  let glow: Layer
-  let rock: Int16Array = new Int16Array(0)
-  let stars: Star[] = []
-  const cave = { x: 0, floor: 0, w: 13, h: 14, half: 6, mid: 0, reach: 40 }
+  const scenery = document.createElement('canvas')
+  const bg = scenery.getContext('2d')!
+  const aurora = document.createElement('canvas')
+  const ribbon = aurora.getContext('2d')!
+  let w = 0,
+    h = 0,
+    lake = 0,
+    door = 0,
+    floor = 0,
+    radius = 0
+  let unit = 1
 
-  const archHeight = (dx: number) => Math.round(cave.h * (1 - Math.pow(Math.abs(dx) / (cave.half + 0.7), 2.6)))
-  const rimHeight = (dx: number) => Math.round((cave.h + 1) * (1 - Math.pow(Math.abs(dx) / (cave.half + 1.7), 2.6)))
+  function pine(x: number, ground: number, height: number, color: string) {
+    bg.fillStyle = color
+    bg.fillRect(x, ground - height, Math.max(1, round(height / 30)), height)
+    for (let y = 2; y < height * 0.91; y++) {
+      const tier = ((y * 7) / height) % 1
+      const length = (1 + y * 0.21) * (0.44 + 0.56 * tier)
+      for (const sign of [-1, 1]) {
+        const branch = round(length * (0.75 + hash(y + x * sign) * 0.5))
+        bg.fillRect(x, ground - height + y, sign * branch, 1)
+      }
+    }
+  }
 
-  const build = (width: number, height: number, pixel: number) => {
+  function landscape() {
+    const sky = bg.createLinearGradient(0, 0, 0, h * 0.65)
+    sky.addColorStop(0, '#192338')
+    sky.addColorStop(0.55, '#2c4062')
+    sky.addColorStop(1, '#6486a7')
+    bg.fillStyle = sky
+    bg.fillRect(0, 0, w, h)
+
+    aurora.width = w
+    aurora.height = Math.ceil(h * 0.41)
+    ribbon.fillStyle = '#fff'
+    // Two distant ribbons fade into the valley, leaving open sky around the name.
+    for (let x = 0; x < w; x++) {
+      const t = Math.abs(x / w - 0.5) * 2
+      const y = round(h * (0.38 - (w < h ? 0.13 : 0.24) * t * t + 0.018 * Math.sin((x / w) * 18)))
+      const depth = round(h * 0.085 * t * (0.65 + noise(x * 0.1, 6)))
+      for (let i = 0; i < depth; i++) {
+        ribbon.globalAlpha = t * (i < 2 ? 0.39 : 0.21 * (1 - i / depth))
+        ribbon.fillRect(x, y - i, 1, 1)
+      }
+    }
+    ribbon.globalAlpha = 1
+
+    const moon = round(Math.min(h * 0.032, w * 0.034))
+    const mx = round(w * 0.865),
+      my = round(h * (w < h ? 0.066 : 0.096))
+    bg.fillStyle = '#b2c2d0'
+    for (let dy = -moon; dy <= moon; dy++) {
+      for (let dx = -moon; dx <= moon; dx++) {
+        if (Math.hypot(dx, dy) <= moon && Math.hypot(dx + moon * 0.56, dy + moon * 0.34) > moon) {
+          bg.fillRect(mx + dx, my + dy, 1, 1)
+        }
+      }
+    }
+
+    const size = Math.max(1, Math.min(round(h / 74), Math.floor((w * 0.79) / textWidth('TROGUI', 1, 2))))
+    const titleY = round(h * (w < h ? 0.15 : 0.115))
+    const roleY = titleY + 9 * size + 1
+    function lettering(text: string, scale: number, gap: number, y: number, color: string) {
+      const x = round((w - textWidth(text, scale, gap)) / 2)
+      bg.fillStyle = color
+      drawText((u, v) => bg.fillRect(u, v, 1, 1), text, x, y, scale, gap)
+    }
+    lettering('TROGUI', size, 2, titleY + 1, '#46668b')
+    lettering('TROGUI', size, 2, titleY, '#93b7d9')
+    lettering('PRODUCT ENGINEER', 1, w > 200 ? 2 : 1, roleY, '#84a4c5')
+
+    for (let i = 0; i < (w * h) / 660; i++) {
+      const x = Math.floor(hash(3 * i) * w),
+        y = Math.floor(hash(3 * i + 1) * h * 0.37)
+      if (Math.abs(x - w / 2) < Math.max(size * 20, 54) && y > titleY - 5 && y < roleY + 12) continue
+      if (Math.hypot(x - mx, y - my) <= moon + 3 || y >= h * 0.32) continue
+      bg.fillStyle = hash(i + 11) > 0.8 ? '#c3d3de' : '#89a4c6'
+      bg.globalAlpha = 0.3 + 0.5 * hash(i + 15)
+      bg.fillRect(x, y, 1, 1)
+    }
+    bg.globalAlpha = 1
+
+    // Jagged snow lines follow the lit side of each ridge.
+    const peaks = [
+      [0, 0.42],
+      [0.19, 0.39],
+      [0.264, 0.434],
+      [0.34, 0.409],
+      [0.455, 0.343],
+      [0.59, 0.425],
+      [0.677, 0.437],
+      [0.785, 0.367],
+      [0.98, 0.42],
+    ]
+    const ranges = [
+      ['#506e92', '#405a82'],
+      ['#3b5277', '#33486d'],
+      ['#2b3f60', '#273956'],
+      ['#20314c', '#20314c'],
+    ]
+    for (const [layer, colors] of ranges.entries()) {
+      for (let x = 0; x < w; x++) {
+        const u = x / w
+        const base = 0.56 + layer * 0.087 - Math.abs(u - 0.5) * layer * 0.083
+        const rel = (x / h) * 5 + layer * 8
+        const rough = ridge(rel, 7 + layer)
+        const peak = Math.min(...peaks.map(([position, altitude]) => Math.abs(u - position) * 1.24 + altitude))
+        const top = round(h * (layer === 0 ? peak + (0.55 - rough) * 0.075 : base + (0.46 - rough) * 0.25))
+        if (layer === 0) ribbon.clearRect(x, top, 1, h)
+        bg.fillStyle = colors[1]
+        bg.fillRect(x, top, 1, lake - top)
+        if (layer >= 2) continue
+
+        const line = h * (0.454 + 0.04 * noise(x * 0.09, 42))
+        const snow = layer ? 0 : Math.max(0, round((line - top) * (0.28 + noise(x * 0.23, 18) * 0.53)))
+        for (let y = top; y < lake; y++) {
+          const depth = y - top
+          const edge = x + y * 0.55 + 9 * noise(y * 0.068, 14) + 3 * noise(y * 0.23, 21)
+          const light = 0.55 * ridge(edge * 0.08, 3 + layer) + 0.45 * noise(x * 0.042 - y * 0.064, 21)
+          if (depth < snow) bg.fillStyle = light > 0.52 ? '#a9c2da' : '#809fc1'
+          else if (depth < snow * 1.55 && light > 0.47) bg.fillStyle = '#6b8bb1'
+          else if (light > 0.47 + depth / h) bg.fillStyle = colors[0]
+          else continue
+          bg.fillRect(x, y, 1, 1)
+        }
+      }
+    }
+
+    // Shoreline below the cave, with a clear rock face around the opening.
+    const bank = new Int16Array(w)
+    for (let x = 0; x < w; x++) {
+      const u = x / w
+      const slope = Math.min(0.6 + u * 0.93, 0.61 + ((door - x) / Math.min(h, w)) * 0.98)
+      const cliff = 0.48 + noise((x / h) * 7, 24) * 0.11
+      const y = round(h * (slope + 0.082 * (0.55 - ridge((x / h) * 4, 8))))
+      const top = Math.max(y, round(cliff * h))
+      bank[x] = top
+      if (top < lake) {
+        bg.fillStyle = '#18253a'
+        bg.fillRect(x, top, 1, lake - top)
+        bg.fillStyle = '#6985a5'
+        bg.fillRect(x, top, 1, round(1 + 3 * noise(x * 0.21, 28)))
+        bg.fillStyle = '#263857'
+        bg.fillRect(x, top + 4, 1, round(12 * noise(x * 0.16, 8)))
+      }
+    }
+    for (let i = 0; i < w / 3; i++) {
+      const x = Math.floor(hash(i + 33) * w)
+      if (bank[x] < lake && Math.abs(x - door) > 3 * radius) {
+        pine(x, bank[x] + 2, round(h * (0.02 + 0.115 * hash(i * 5))), '#19283e')
+      }
+    }
+    for (const [t, height] of [
+      [0.02, 0.23],
+      [0.075, 0.325],
+      [0.133, 0.19],
+      [0.19, 0.13],
+      [0.93, 0.19],
+      [0.978, 0.29],
+    ]) {
+      const x = round(t * w)
+      pine(x, bank[x] + 6, round(h * height), '#121e31')
+    }
+  }
+
+  function build(width: number, height: number, pixel: number) {
     unit = pixel
-    W = Math.ceil(width / unit)
-    H = Math.ceil(height / unit)
-    canvas.width = W
-    canvas.height = H
-    canvas.style.width = `${W * unit}px`
-    canvas.style.height = `${H * unit}px`
-    const portrait = W < H
-
-    cave.w = Math.max(9, Math.round(H * 0.072)) | 1
-    cave.half = (cave.w - 1) / 2
-    cave.h = Math.round(cave.w * 1.05)
-    cave.x = Math.round(W * (portrait ? 0.6 : 0.68))
-    cave.floor = Math.round(H * 0.77)
-    cave.mid = Math.round(cave.floor - cave.h * 0.45)
-    cave.reach = Math.round(cave.w * 3.2)
-
-    back = new Layer(W, H)
-    front = new Layer(W, H)
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) back.set(x, y, y / H + (bayer(x, y) - 0.5) * 0.07 < 0.5 ? 0 : 1)
-    }
-
-    const size = clamp(Math.floor(H / 72), 2, Math.max(2, Math.floor((W - 8) / textWidth('TROGUI', 1, 2))))
-    const small = Math.max(1, Math.floor(size / 3))
-    const titleWidth = textWidth('TROGUI', size, 2)
-    const titleHeight = GLYPH_HEIGHT * size
-    const roleWidth = Math.max(...ROLE.map((line) => textWidth(line, small, 1)))
-    const roleGap = 4 * size
-    const beside = !portrait && titleWidth + roleGap + roleWidth <= W - 12
-    const blockWidth = beside ? titleWidth + roleGap + roleWidth : titleWidth
-    const titleX = Math.round(W * (portrait ? 0.5 : 0.42) - blockWidth / 2)
-    const titleY = Math.round(H * 0.17)
-    const text = (value: string, x: number, y: number, scale: number, gap: number, color: number) =>
-      drawText((px, py) => back.set(px, py, color), value, x, y, scale, gap)
-    text('TROGUI', titleX + 1, titleY + 1, size, 2, 10)
-    text('TROGUI', titleX, titleY, size, 2, 9)
-    const lineStep = (GLYPH_HEIGHT + 2) * small
-    let blockBottom = titleY + titleHeight
-    if (beside) {
-      const top = titleY + titleHeight - (lineStep * ROLE.length - 2 * small)
-      ROLE.forEach((line, i) => text(line, titleX + titleWidth + roleGap, top + i * lineStep, small, 1, 10))
-    } else {
-      const lines = ROLE.flatMap((line) => (textWidth(line, small, 1) <= W - 8 ? [line] : line.split(' ')))
-      lines.slice(0, 2).forEach((line, i) => {
-        text(line, Math.round(W / 2 - textWidth(line, small, 1) / 2), titleY + titleHeight + 4 * small + i * lineStep, small, 1, 10)
-      })
-      blockBottom += 4 * small + 2 * lineStep
-    }
-
-    const tops: Int16Array[] = []
-    for (let i = 0; i < 4; i++) {
-      const top = new Int16Array(W)
-      for (let x = 0; x < W; x++) {
-        const rel = (x - cave.x) / H
-        let y = BASE[i] * H - AMP[i] * H * peak(rel * FREQ[i] + 40 + i * 13.3, 11 + i * 5)
-        if (i === 2) y -= 0.2 * H * Math.exp(-(((rel - 0.03) / 0.26) ** 2))
-        if (i === 3) y = Math.max(y, cave.floor + 5 - Math.max(0, Math.abs(x - cave.x) - cave.w * 2.2) * 0.7)
-        top[x] = Math.round(y)
-      }
-      const target = i === 3 ? front : back
-      for (let x = 0; x < W; x++) {
-        const t = top[x]
-        const lit = top[Math.min(W - 1, x + 1)] < top[Math.max(0, x - 1)]
-        const snow = i === 0 ? clamp(Math.round((0.36 * H - t) * 0.5), 0, 8) : 0
-        for (let y = Math.max(0, t); y < H; y++) {
-          const d = y - t
-          let color = BODY[i]
-          if (d < snow && (d < snow - 2 || bayer(x, y) < 0.5)) color = lit ? 4 : 9
-          else if (i > 0 && d === 0 && lit) color = RIM[i]
-          target.set(x, y, color)
-        }
-      }
-      tops.push(top)
-    }
-    rock = tops[2]
-
-    for (let dy = -Math.round(cave.h * 1.9); dy <= 3; dy++) {
-      for (let dx = -cave.w * 2; dx <= cave.w * 2; dx++) {
-        const x = cave.x + dx
-        const y = cave.floor + dy
-        if (x < 0 || x >= W || y <= rock[x]) continue
-        const edge = Math.hypot(dx / (cave.w * 1.25), (dy + cave.h * 0.75) / (cave.h * 1.2)) + (noise(x * 0.35, 77) - 0.5) * 0.35
-        if (edge < 0.92 || (edge < 1.08 && bayer(x, y) < 0.5)) back.set(x, y, 2)
-      }
-    }
-    for (let dx = -cave.half - 1; dx <= cave.half + 1; dx++) {
-      const inner = Math.abs(dx) <= cave.half ? archHeight(dx) : 0
-      for (let up = inner; up <= rimHeight(dx); up++) back.set(cave.x + dx, cave.floor - 1 - up, 0)
-    }
-    for (let dx = -cave.half - 4; dx <= cave.half + 4; dx++) back.set(cave.x + dx, cave.floor, Math.abs(dx) <= cave.half ? 12 : 3)
-    back.commit()
-    front.commit()
-
-    stars = []
-    const count = Math.round((W * H) / 600)
-    for (let i = 0; i < count; i++) {
-      const x = Math.floor(hash(i * 3 + 1) * W)
-      const y = Math.floor(hash(i * 3 + 2) * H * 0.55)
-      const onText =
-        x > titleX - 3 && x < titleX + blockWidth + 3 && y > titleY - 3 && y < blockBottom + 3
-      if (!onText && y < Math.min(tops[0][x], tops[1][x], tops[2][x], tops[3][x])) {
-        stars.push({ x, y, seed: i, bright: hash(i * 3 + 3) > 0.8 })
-      }
-    }
-
-    glow = new Layer(cave.reach * 2 + 1, cave.reach * 2 + 1)
+    w = canvas.width = scenery.width = Math.ceil(width / unit)
+    h = canvas.height = scenery.height = Math.ceil(height / unit)
+    canvas.style.width = w * unit + 'px'
+    canvas.style.height = h * unit + 'px'
+    ctx.imageSmoothingEnabled = false
+    lake = round(h * 0.85)
+    floor = round(h * 0.775)
+    door = round(w * (w < h ? 0.68 : 0.76))
+    radius = Math.max(6, round(Math.min(h * 0.045, w * 0.073)))
+    landscape()
+    // Reflect one idle frame so the lake stays still as the fire and sky change.
+    draw(0, 0)
+    paintLake()
   }
 
-  const paintGlow = (time: number, hover: number) => {
-    glow.clear()
-    const flicker = noise(time * 7, 3)
-    const reach = cave.w * (1.3 + 1.0 * hover + 0.15 * flicker)
-    const hot = 0.3 + 0.1 * flicker + 0.12 * hover
-    for (let gy = 0; gy < glow.h; gy++) {
-      for (let gx = 0; gx < glow.w; gx++) {
-        const x = cave.x - cave.reach + gx
-        const y = cave.mid - cave.reach + gy
-        const dx = x - cave.x
-        const up = cave.floor - 1 - y
-        if (up >= 0 && Math.abs(dx) <= cave.half && up < archHeight(dx)) {
-          const r = Math.hypot(dx, up * 0.8) / cave.h + (bayer(x, y) - 0.5) * 0.16
-          glow.set(gx, gy, r < hot ? 13 : r < hot + 0.3 ? 12 : r < hot + 0.52 ? 11 : 0)
-          continue
-        }
-        if (x < 0 || x >= W || y < rock[x]) continue
-        if (up >= 0 && Math.abs(dx) <= cave.half + 1 && up <= rimHeight(dx)) continue
-        const t = 1 - Math.hypot(dx, (cave.mid - y) * 1.15) / reach
-        if (t > 0 && bayer(x, y) < t * t * 0.95) glow.set(gx, gy, t > 0.55 ? 12 : 3)
-      }
+  function cavePoint() {
+    return {
+      x: (door + 0.5) * unit,
+      y: (floor - radius) * unit,
+      size: Math.max(72, radius * 4 * unit),
     }
-    glow.commit()
   }
 
-  const draw = (time: number, hover: number) => {
-    ctx.drawImage(back.canvas, 0, 0)
-    const beat = Math.floor(time * 2.5)
-    for (const star of stars) {
-      const dim = hash(star.seed * 17 + beat) > 0.82
-      ctx.fillStyle = hex(star.bright ? (dim ? 3 : 5) : dim ? 2 : 3)
-      ctx.fillRect(star.x, star.y, 1, 1)
-    }
-    paintGlow(time, hover)
-    ctx.drawImage(glow.canvas, cave.x - cave.reach, cave.mid - cave.reach)
-    for (let k = 0; k < 6; k++) {
-      const life = (time * (0.3 + 0.15 * hover) + k * 0.37) % 1
-      if (life > 0.94) continue
-      const x = cave.x + Math.round(Math.sin(k * 9 + life * 5) * 2) + ((k % 3) - 1) * 2
-      const y = Math.round(cave.floor - cave.h * 0.8 - life * cave.h * 1.9)
-      ctx.fillStyle = hex(life < 0.4 ? 13 : life < 0.75 ? 12 : 11)
-      ctx.fillRect(x, y, 1, 1)
-    }
-    ctx.drawImage(front.canvas, 0, 0)
+  function rockAt(x: number, y: number, s: number) {
+    return (color: string, ...points: number[]) =>
+      facet(ctx, color, points.map((n, i) => (i % 2 ? y : x) + n * s))
   }
 
-  const cavePoint = () => ({
-    x: (cave.x + 0.5) * unit,
-    y: (cave.mid + 0.5) * unit,
-    size: Math.max(72, cave.w * unit * 2.4),
-    artX: cave.x,
-    artY: cave.mid,
-  })
+  // The rock lip, the recessed arch and the fire approach at different speeds.
+  function entrance(x: number, y: number, scale: number, time: number, heat: number, travel: number) {
+    const rock = rockAt(x, y, radius * scale / 10)
+    const outline = [-17, 0, -16, -11, -11, -19, -4, -24, 5, -25, 13, -20, 17, -10, 16, 0]
+    const mouth = [-14, 0, -13, -10, -9, -17, -3, -21, 4, -22, 10, -18, 14, -9, 13, 0]
+    const pulse = noise(time * 6, 8)
+    const glow = 0.45 + 0.18 * pulse + heat * 0.36
+    ctx.save()
+    ctx.globalAlpha = 1 - remap(travel, 0.48, 0.94)
+    rock('#23344f', -28, 1, -22, -9, -10, -24, 1, -29, 13, -26, 22, -17, 31, 1)
+    rock('#354b67', -24, -6, -11, -23, 0, -29, 11, -27, 1, -25, -9, -20)
+    rock('#111d31', -2, -22, 12, -25, 19, -20, 28, -5, 24, -6, 21, 0, 0, 0)
+    rock('#2e415d', 14, -21, 20, -23, 30, -15, 22, -15, 20, -10)
+    rock('#0e1728', ...outline)
+    rock('#0a1020', ...mouth)
+    // Open the actual silhouette onto the interior canvas.
+    ctx.globalCompositeOperation = 'destination-out'
+    ctx.globalAlpha = remap(travel, 0.32, 0.74)
+    rock('#000', ...mouth, 10, 3, 5, 5, -4, 4, -11, 6)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = glow * (1 - remap(travel, 0.48, 0.87))
+    rock('#55303a', -18, 3, -17, -5, -13, -9, -12, 0, -15, 2)
+    rock('#8b493b', -17, 0, -14, -13, -10, -17, -12, -9, -11, 0)
+    rock('#ff9945', -14, 0, -14, -5, -12, -10, -11, -5, -12, 0)
+    rock('#713b3a', -11, -17, -6, -23, 1, -24, -4, -21)
+    rock('#633842', 0, -23, 6, -24, 11, -19, 5, -21)
+    rock('#a65439', 9, -19, 16, -13, 18, 0, 12, 0, 13, -9)
+    rock('#ffad59', 11, -14, 14, -9, 14, -6, 12, -8)
+    rock('#e2773b', 14, -5, 17, -4, 17, -1, 11, 0)
+    rock('#5f3035', 13, -3, 17, -1, 22, 3, 14, 1)
+    if (heat > 0) {
+      ctx.globalAlpha *= heat
+      rock('#ffb961', -11, -16, -8, -20, -1, -22, -6, -19)
+      rock('#f7954b', 1, -22, 5, -23, 9, -20, 4, -21)
+      rock('#e88748', -22, -3, -19, -11, -17, -12, -19, -6)
+      rock('#dc7043', 18, -9, 23, -5, 26, 0, 21, -3)
+    }
+    ctx.restore()
+  }
 
-  return { build, draw, cavePoint, size: () => ({ W, H, unit }) }
+  function shelf(x: number, y: number, scale: number, heat: number, travel: number) {
+    const rock = rockAt(x, y, radius * scale / 10)
+    ctx.save()
+    ctx.globalAlpha = 1 - remap(travel, 0.5, 0.86)
+    rock('#101a2d', -36, 8, -26, 1, -12, -1, 17, -1, 32, 4, 11, 5, 3, 10)
+    rock('#32445c', -36, 7, -25, 0, -11, -2, 20, -1, 24, 2, -10, 3, -26, 4)
+    rock('#714045', -23, 2, -13, -2, 13, -2, 21, 1, 1, 2, -9, 4)
+    rock('#cc6635', -14, 1, -9, -2, 9, -2, 16, 1, 1, 1, -5, 3)
+    rock('#ffae52', -10, 0, -7, -1, 8, -1, 10, 0, 0, 2)
+    rock('#23354d', -42, 14, -33, 8, -15, 4, 0, 3, -8, 7, -21, 12)
+    rock('#553642', -20, 6, -12, 3, 0, 3, -9, 6)
+    rock('#354254', -38, 13, -29, 8, -18, 7, -24, 10)
+    rock('#121e32', -34, 12, -30, 10, -21, 10, -24, 12)
+    // The light follows the broken path, starting at the logs.
+    const steps = [[-11, 2, 8], [-15, 4, 7], [-22, 6, 9], [-27, 8, 6], [-34, 10, 7]]
+    steps.forEach(([u, v, length], i) => {
+      ctx.globalAlpha = remap(heat, i * 0.14, 0.4 + i * 0.14) * (1 - remap(travel, 0.25, 0.6))
+      rock(i < 2 ? '#ffb557' : '#bf693d', u, v + 1, u + 2, v, u + length, v, u + length - 2, v + 1)
+    })
+    ctx.restore()
+  }
+
+  function paintLake() {
+    for (let y = lake; y < h; y++) {
+      const depth = y - lake
+      const wave = hash(y + 17)
+      const offset = round((wave - 0.5) * (4 + depth * 0.38))
+      bg.fillStyle = '#1c2a43'
+      bg.fillRect(0, y, w, 1)
+      const reflected = lake - 1 - round(depth * 1.28)
+      bg.drawImage(canvas, 0, reflected, w, 1, offset, y, w, 1)
+      bg.fillStyle = '#314b72'
+      bg.globalAlpha = 0.28 + 0.58 * wave
+      bg.fillRect(0, y, w, 1)
+      bg.globalAlpha = 1
+      const shore = round(w * (0.025 + 0.18 * (depth / (h - lake)) ** 1.6) + noise(y * 0.32, 4) * 9)
+      bg.fillStyle = '#587293'
+      bg.fillRect(shore - 3, y, 4, 1)
+      bg.fillRect(w - round(shore * 0.6), y, 4, 1)
+      bg.fillStyle = '#111d30'
+      bg.fillRect(0, y, shore, 1)
+      bg.fillRect(w, y, -round(shore * 0.6), 1)
+    }
+  }
+
+  function draw(time: number, hover: number, travel = 0, landing?: Camp) {
+    const ease = (a: number, b: number) => {
+      const t = remap(travel, a, b)
+      return t * t * (3 - 2 * t)
+    }
+    const scale = 1 + 4 * ease(0, 0.74)
+    const near = 1 + 1.12 * ease(0, 0.48) * (1 - ease(0.48, 1))
+    const target = landing ?? { x: door, y: floor, size: radius }
+    const pan = Math.min(w * 0.13, (w - target.x) * 0.82)
+    const x = round(door + (target.x - door) * ease(0, 0.74) - pan * (near - 1))
+    const y = round(floor + (target.y - floor) * ease(0.2, 1))
+    const heat = Math.max(hover, ease(0, 0.21)) * (1 - ease(0.3, 0.9))
+
+    ctx.clearRect(0, 0, w, h)
+    ctx.save()
+    ctx.globalAlpha = 1 - ease(0.38, 0.8)
+    ctx.translate(x, y)
+    ctx.scale(scale, scale)
+    ctx.drawImage(scenery, -door, -floor)
+    ribbon.globalCompositeOperation = 'source-in'
+    ribbon.fillStyle = 'hsl(' + (182 + 27 * Math.sin(time * 0.21)) + ' 45% 65%)'
+    ribbon.fillRect(0, 0, w, aurora.height)
+    ctx.drawImage(aurora, -door, -floor)
+    ctx.restore()
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 0, w, travel ? h : lake)
+    ctx.clip()
+    entrance(x, y, scale + ease(0.34, 1) * w / radius * 0.68, time, heat, travel)
+    shelf(x, y, scale, heat, travel)
+    if (landing) {
+      // Register both views at the same log, so the fire never slides across the ledge.
+      ctx.globalCompositeOperation = 'destination-over'
+      ctx.drawImage(interior, x - landing.x * near, y - landing.y * near, w * near, h * near)
+      ctx.globalCompositeOperation = 'source-over'
+    }
+    const size = radius + (target.size - radius) * ease(0.22, 0.6)
+    light(ctx, x, y, size * near * 2.4, '#fa7329', 0.12 * heat)
+    campfire(ctx, { x, y, size: size * near }, time, heat)
+    ctx.restore()
+  }
+
+  return { build, draw, cavePoint, valley: scenery }
 }

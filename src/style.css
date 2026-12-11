@@ -1,13 +1,12 @@
 :root {
-  --n0: #2e3440;
-  --n1: #3b4252;
-  --n2: #434c5e;
-  --n3: #4c566a;
-  --n4: #d8dee9;
-  --n6: #eceff4;
-  --n8: #88c0d0;
-  --n9: #81a1c1;
-  --n13: #ebcb8b;
+  --n0: #141f33;
+  --n1: #2a3e59;
+  --n2: #374f6d;
+  --n4: #cbd9ea;
+  --n6: #e5f1ff;
+  --n8: #94d4ec;
+  --n9: #9cb6d5;
+  --n13: #ffc37c;
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color-scheme: dark;
@@ -41,7 +40,6 @@ canvas {
 }
 
 #scene,
-#wipe,
 #den {
   position: fixed;
   left: 0;
@@ -49,29 +47,28 @@ canvas {
 }
 
 #scene {
-  will-change: transform;
-}
-
-#wipe {
-  z-index: 10;
+  z-index: 2;
   pointer-events: none;
 }
 
 #den {
-  z-index: 0;
   pointer-events: none;
 }
 
 html[data-view='inside'] #scene,
-html[data-view='inside'] .cave,
-html:not([data-view='inside']) #den,
-html:not([data-view='inside']) #inside {
+html:not([data-view='outside']) .cave,
+html[data-view='outside'] #den,
+html[data-view='outside'] #inside {
   display: none;
 }
 
-html[data-view='entering'] .cave,
-html[data-view='leaving'] .cave {
+html:not([data-view='inside']) #inside {
   visibility: hidden;
+  opacity: 0;
+}
+
+html[data-view='inside'] #inside {
+  transition: opacity 0.32s ease-out;
 }
 
 .sr-only {
@@ -85,6 +82,7 @@ html[data-view='leaving'] .cave {
 }
 
 .cave {
+  z-index: 3;
   position: fixed;
   left: 0;
   top: 0;
@@ -139,16 +137,6 @@ html[data-view='leaving'] .cave {
 
 .intro {
   margin: clamp(2.5rem, 13vh, 7rem) 0 clamp(2.5rem, 7vh, 4rem);
-}
-
-#inside > header,
-#inside > section {
-  opacity: 0.75;
-  transition: opacity 0.35s ease;
-}
-
-#inside > [data-lit] {
-  opacity: 1;
 }
 
 h2,
@@ -237,6 +225,11 @@ section {
 }
 
 .work li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: var(--ledge-height);
   padding: 1.1rem 0 1.2rem;
   border-bottom: 2px solid var(--n1);
 }
@@ -271,4 +264,7 @@ section {
     animation: none;
   }
 
+  html[data-view='inside'] #inside {
+    transition: none;
+  }
 }
