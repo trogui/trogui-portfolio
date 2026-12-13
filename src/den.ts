@@ -5,7 +5,7 @@ import { climberColors, crystals, flag, projects, sprite, steps, type Project } 
 const round = Math.round
 const projectKeys = Object.keys(projects) as Project[]
 
-export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement) {
+export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, touch: boolean) {
   const ctx = canvas.getContext('2d')!
   let w = 0, h = 0, unit = 1
   let rope = 0, climber = 0, left = 0, shelf = 0, projectShelf = 0
@@ -254,6 +254,8 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement) 
       sprite(ctx, projectShelf, bottom, projects[key].rows)
       ctx.globalAlpha = 1
 
+      // On phones, let the shelves scroll past the climber without pulling it between headings.
+      if (touch || compact) continue
       const gap = Math.abs(y - climber)
       if (lit || (off > 0 && gap < nearest && gap < h * 0.21)) {
         nearest = lit ? 0 : gap

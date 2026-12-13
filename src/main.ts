@@ -22,7 +22,7 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const touch = window.matchMedia('(hover: none)').matches
 
 const scene = createScene(sceneCanvas, denCanvas)
-const den = createDen(denCanvas, scene.valley)
+const den = createDen(denCanvas, scene.valley, touch)
 const work = inside.querySelector<HTMLElement>('.work')!
 const rows = work.querySelectorAll<HTMLElement>('[data-project]')
 let activeRow: HTMLElement | null = null
@@ -217,6 +217,9 @@ for (const row of rows) {
   const link = row.querySelector('a')!
   link.addEventListener('pointermove', () => highlight(row))
   link.addEventListener('pointerdown', () => highlight(row))
+  link.addEventListener('pointercancel', () => {
+    if (activeRow === row) highlight(null)
+  })
   link.addEventListener('pointerleave', (event) => {
     if (activeRow === row && event.pointerType !== 'touch' && !link.matches(':focus-visible')) highlight(null)
   })
