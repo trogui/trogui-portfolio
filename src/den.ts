@@ -5,13 +5,17 @@ import { climberColors, crystals, flag, projects, sprite, steps, type Project } 
 const round = Math.round
 const projectKeys = Object.keys(projects) as Project[]
 
-export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, touch: boolean) {
+export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, climberCanvas: HTMLCanvasElement | null) {
   const ctx = canvas.getContext('2d')!
+  const overlay = climberCanvas?.getContext('2d')
+  canvas.classList.toggle('scrolling', !!overlay)
   let w = 0, h = 0, unit = 1
   let rope = 0, climber = 0, left = 0, shelf = 0, projectShelf = 0
   let compact = false
   const markers = {} as Record<Project, number>
   let bio = 0, links = 0, climberY = 0
+  let lastFireFrame = -1
+  let lastProject: Project | undefined
 
   function build(width: number, height: number, pixel: number, rem: number) {
     unit = pixel
@@ -19,6 +23,12 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
     h = canvas.height = Math.ceil(height / unit)
     canvas.style.width = w * unit + 'px'
     canvas.style.height = h * unit + 'px'
+    if (climberCanvas) {
+      climberCanvas.width = w
+      climberCanvas.height = h
+      climberCanvas.style.width = canvas.style.width
+      climberCanvas.style.height = canvas.style.height
+    }
     compact = w < 220 || width < 820
     const content = Math.min(width, 66 * rem)
     const pad = clamp(width * 0.06, 1.5 * rem, 4 * rem)
@@ -35,9 +45,16 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
     return { x: shelf, y: climber + 9, size: compact ? 9 : 14 }
   }
 
-  function setMarks(intro: number, about: number, headings: Record<Project, number>, contact: number) {
-    climber = round(Math.min(h * 0.42, intro / unit))
-    climberY = climber
+  function setMarks(intro: number | null, about: number, headings: Record<Project, number>, contact: number, pageHeight: number) {
+    if (overlay) {
+      canvas.height = Math.max(h, Math.ceil(pageHeight / unit))
+      canvas.style.height = canvas.height * unit + 'px'
+      lastFireFrame = -1
+    }
+    if (intro !== null) {
+      climber = round(Math.min(h * 0.42, intro / unit))
+      climberY = climber
+    }
     bio = round(about / unit) + 8
     links = round(contact / unit) + 8
     for (const key of projectKeys) markers[key] = round(headings[key] / unit)
@@ -67,6 +84,7 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
 
   // The farther rows scroll slowly. The near rock and its shelves follow the text.
   function walls(off: number) {
+    const height = canvas.height
     const far = round(off * 0.4)
     const width = w - rope
     const sky = ctx.createLinearGradient(0, 0, w, 0)
@@ -76,12 +94,12 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
     sky.addColorStop(shelf / w, '#2b4260')
     sky.addColorStop(1, '#1a2d49')
     ctx.fillStyle = sky
-    ctx.fillRect(0, 0, w, h)
+    ctx.fillRect(0, 0, w, height)
     const band = (y: number, x: number, color: string, side = 1) => {
       ctx.fillStyle = color
       ctx.fillRect(round(x), y, side * w, 1)
     }
-    for (let y = 0; y < h; y++) {
+    for (let y = 0; y < height; y++) {
       const row = y + off
       const depth = y + far
       const back = ridge(depth * 0.022, 22)
@@ -103,7 +121,7 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
       band(y, edge - left * noise(row * 0.024, 67) * 0.41, '#101a2d', -1)
     }
     // Shards in the distance catch the blue light between the shelves.
-    for (let k = Math.floor(far / 46) - 1; k < (far + h) / 46 + 1; k++) {
+    for (let k = Math.floor(far / 46) - 1; k < (far + height) / 46 + 1; k++) {
       const x = round(rope + width * (0.2 + hash(k) * 0.46))
       const y = k * 46 + round(hash(2 * k) * 17) - far
       const span = round(width * (0.08 + 0.1 * hash(4 * k)))
@@ -111,7 +129,7 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
       stone('#3a587b', x - span, y, x - 2, y + 2, x, y + 22)
     }
     if (left > 12) {
-      for (let k = Math.floor(off / 88) - 1; k < (off + h) / 88 + 1; k++) {
+      for (let k = Math.floor(off / 88) - 1; k < (off + height) / 88 + 1; k++) {
         const y = k * 88 - off + round(hash(k + 31) * 55)
         const x = round(left * (0.32 + 0.3 * hash(k * 3)))
         const drop = 9 + round(14 * hash(k + 7))
@@ -201,7 +219,7 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
     stone('#1c2a43', x + 4, mid, end, top + 2, end, mid + 3, x + 10, bottom)
   }
 
-  function explorer(off: number, target: number, elapsed: number) {
+  function explorer(ctx: CanvasRenderingContext2D, off: number, target: number, elapsed: number) {
     const distance = target - climberY
     const moving = elapsed > 0 && Math.abs(distance) > 0.4
     climberY = moving ? target - distance * Math.exp(-elapsed / 80) : target
@@ -217,18 +235,30 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
     return moving
   }
 
-  function draw(scroll: number, time: number, showFire = true, active?: Project, elapsed = 0) {
-    const off = Math.max(0, round(scroll / unit))
+  function draw(scroll: number, time: number, inside = true, active?: Project, elapsed = 0) {
+    const offset = Math.max(0, round(scroll / unit))
+    const fire = camp()
+    const fireVisible = fire.y - offset > -40
+    // On touch screens the browser scrolls the entire cave with the text.
+    // Only the rope and climber need a new frame for each scroll position.
+    if (overlay && inside) {
+      overlay.clearRect(0, 0, w, h)
+      explorer(overlay, offset, climber, 0)
+      const fireFrame = fireVisible ? Math.floor(time * 12) : 0
+      if (lastFireFrame === fireFrame && lastProject === active) return false
+      lastFireFrame = fireFrame
+      lastProject = active
+    }
+    const off = overlay ? 0 : offset
     walls(off)
     ctx.fillStyle = '#111d308e'
-    ctx.fillRect(0, 0, w, h)
+    ctx.fillRect(0, 0, w, canvas.height)
 
-    const fire = camp()
     fire.y -= off
     if (fire.y > -40) {
       ledge(shelf, fire.y, 0)
       light(ctx, shelf, fire.y - 5, compact ? 15 : 27, '#ff9446', 0.36)
-      if (showFire) campfire(ctx, fire, time, 0)
+      if (inside) campfire(ctx, fire, time, 0)
     }
     ctx.globalAlpha = 0.55
     ledge(shelf, bio - off, 1)
@@ -243,7 +273,7 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
     let nearest = Infinity
     for (const [index, key] of projectKeys.entries()) {
       const y = markers[key] - off
-      if (y < -40 || y > h + 40) continue
+      if (y < -40 || y > canvas.height + 40) continue
       const bottom = base(key)
       const lit = key === active
       ctx.globalAlpha = lit ? 0.86 : 0.54
@@ -255,14 +285,16 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
       ctx.globalAlpha = 1
 
       // On phones, let the shelves scroll past the climber without pulling it between headings.
-      if (touch || compact) continue
+      if (overlay || compact) continue
       const gap = Math.abs(y - climber)
       if (lit || (off > 0 && gap < nearest && gap < h * 0.21)) {
         nearest = lit ? 0 : gap
         target = clamp(y, 5, h - 5)
       }
     }
-    return explorer(off, target, elapsed)
+    // During the entrance animation the scene needs the climber on the cave canvas.
+    if (overlay && inside) return false
+    return explorer(ctx, off, target, elapsed)
   }
 
   return { build, setMarks, positionProjects, draw, camp }

@@ -12,6 +12,7 @@ const LEAVE_MS = 850
 const root = document.documentElement
 const sceneCanvas = document.querySelector<HTMLCanvasElement>('#scene')!
 const denCanvas = document.querySelector<HTMLCanvasElement>('#den')!
+const climberCanvas = document.querySelector<HTMLCanvasElement>('#climber')!
 const caveButton = document.querySelector<HTMLButtonElement>('#cave')!
 const inside = document.querySelector<HTMLElement>('#inside')!
 
@@ -22,12 +23,14 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const touch = window.matchMedia('(hover: none)').matches
 
 const scene = createScene(sceneCanvas, denCanvas)
-const den = createDen(denCanvas, scene.valley, touch)
+const den = createDen(denCanvas, scene.valley, touch ? climberCanvas : null)
 const work = inside.querySelector<HTMLElement>('.work')!
 const rows = work.querySelectorAll<HTMLElement>('[data-project]')
 let activeRow: HTMLElement | null = null
 let moving = false
 let resizeQueued = false
+let layoutWidth = 0
+let unit = 1
 let view: View = 'outside'
 let hover = 0
 let hoverGoal = 0
@@ -35,7 +38,7 @@ let started = 0
 let lastFrame = 0
 let drawn = { tick: -1, hover: -1, scroll: -1 }
 
-const measure = () => {
+const measure = (keepClimber = false) => {
   const center = (element: Element) => {
     const box = element.getBoundingClientRect()
     return box.top + window.scrollY + box.height / 2
@@ -46,10 +49,11 @@ const measure = () => {
     headings[key] = center(row.querySelector('h3')!)
   }
   den.setMarks(
-    center(inside.querySelector('.intro')!),
+    keepClimber ? null : center(inside.querySelector('.intro')!),
     center(inside.querySelector('[aria-labelledby="me"]')!),
     headings,
     center(inside.querySelector('[aria-labelledby="contact"]')!),
+    inside.offsetHeight,
   )
   const { targetX, symbolSize } = den.positionProjects(scene.cavePoint(), root.clientWidth)
   work.style.setProperty('--icon-offset', `${targetX - work.getBoundingClientRect().right}px`)
@@ -70,15 +74,21 @@ const setView = (next: View) => {
 }
 
 const layout = () => {
-  const dpr = window.devicePixelRatio || 1
-  const unit = Math.max(1, Math.round(Math.min(innerHeight / 208, innerWidth / 136) * dpr)) / dpr
+  // Mobile browser controls change the visible height when scrolling reverses.
+  // Resize the canvas, but keep the pixel grid and the climber in place.
+  const keepClimber = touch && view === 'inside' && innerWidth === layoutWidth
+  if (!keepClimber) {
+    layoutWidth = innerWidth
+    const dpr = window.devicePixelRatio || 1
+    unit = Math.max(1, Math.round(Math.min(innerHeight / 208, innerWidth / 136) * dpr)) / dpr
+  }
   scene.build(window.innerWidth, window.innerHeight, unit)
   const rem = parseFloat(getComputedStyle(root).fontSize)
   const padRight = den.build(window.innerWidth, window.innerHeight, unit, rem)
   inside.style.setProperty('--ledge-height', 27 * unit + 'px')
   inside.style.setProperty('--pad-right', `${padRight}px`)
   if (view !== 'outside') {
-    measure()
+    measure(keepClimber)
     den.draw(window.scrollY, reduced ? 0 : performance.now() / 1000, view === 'inside')
   }
   drawn.tick = -1
