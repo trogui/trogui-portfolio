@@ -1,4 +1,5 @@
 import { campfire, type Camp } from './fire'
+import { drawPicos } from './picos'
 import { drawText, facet, hash, light, noise, remap, ridge, textWidth } from './pixel'
 
 const round = Math.round
@@ -43,15 +44,15 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     bg.fillRect(0, 0, w, h)
 
     aurora.width = w
-    aurora.height = Math.ceil(h * 0.41)
+    aurora.height = Math.ceil(h * 0.33)
     ribbon.fillStyle = '#fff'
     // Two distant ribbons fade into the valley, leaving open sky around the name.
     for (let x = 0; x < w; x++) {
       const t = Math.abs(x / w - 0.5) * 2
-      const y = round(h * (0.38 - (w < h ? 0.13 : 0.24) * t * t + 0.018 * Math.sin((x / w) * 18)))
+      const y = round(h * (0.31 - (w < h ? 0.06 : 0.17) * t * t + 0.018 * Math.sin((x / w) * 18)))
       const depth = round(h * 0.085 * t * (0.65 + noise(x * 0.1, 6)))
       for (let i = 0; i < depth; i++) {
-        ribbon.globalAlpha = t * (i < 2 ? 0.39 : 0.21 * (1 - i / depth))
+        ribbon.globalAlpha = t * t * (i < 2 ? 0.39 : 0.21 * (1 - i / depth))
         ribbon.fillRect(x, y - i, 1, 1)
       }
     }
@@ -70,7 +71,7 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     }
 
     const size = Math.max(1, Math.min(round(h / 74), Math.floor((w * 0.79) / textWidth('TROGUI', 1, 2))))
-    const titleY = round(h * (w < h ? 0.15 : 0.115))
+    const titleY = round(Math.min(h * (w < h ? 0.15 : 0.115), h * 0.28 - 9 * size - 8))
     const roleY = titleY + 9 * size + 1
     title.width = w
     title.height = roleY + 7
@@ -94,51 +95,7 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     }
     bg.globalAlpha = 1
 
-    // Jagged snow lines follow the lit side of each ridge.
-    const peaks = [
-      [0, 0.42],
-      [0.19, 0.39],
-      [0.264, 0.434],
-      [0.34, 0.409],
-      [0.455, 0.343],
-      [0.59, 0.425],
-      [0.677, 0.437],
-      [0.785, 0.367],
-      [0.98, 0.42],
-    ]
-    const ranges = [
-      ['#506e92', '#405a82'],
-      ['#3b5277', '#33486d'],
-      ['#2b3f60', '#273956'],
-      ['#20314c', '#20314c'],
-    ]
-    for (const [layer, colors] of ranges.entries()) {
-      for (let x = 0; x < w; x++) {
-        const u = x / w
-        const base = 0.56 + layer * 0.087 - Math.abs(u - 0.5) * layer * 0.083
-        const rel = (x / h) * 5 + layer * 8
-        const rough = ridge(rel, 7 + layer)
-        const peak = Math.min(...peaks.map(([position, altitude]) => Math.abs(u - position) * 1.24 + altitude))
-        const top = round(h * (layer === 0 ? peak + (0.55 - rough) * 0.075 : base + (0.46 - rough) * 0.25))
-        if (layer === 0) ribbon.clearRect(x, top, 1, h)
-        bg.fillStyle = colors[1]
-        bg.fillRect(x, top, 1, lake - top)
-        if (layer >= 2) continue
-
-        const line = h * (0.454 + 0.04 * noise(x * 0.09, 42))
-        const snow = layer ? 0 : Math.max(0, round((line - top) * (0.28 + noise(x * 0.23, 18) * 0.53)))
-        for (let y = top; y < lake; y++) {
-          const depth = y - top
-          const edge = x + y * 0.55 + 9 * noise(y * 0.068, 14) + 3 * noise(y * 0.23, 21)
-          const light = 0.55 * ridge(edge * 0.08, 3 + layer) + 0.45 * noise(x * 0.042 - y * 0.064, 21)
-          if (depth < snow) bg.fillStyle = light > 0.52 ? '#a9c2da' : '#809fc1'
-          else if (depth < snow * 1.55 && light > 0.47) bg.fillStyle = '#6b8bb1'
-          else if (light > 0.47 + depth / h) bg.fillStyle = colors[0]
-          else continue
-          bg.fillRect(x, y, 1, 1)
-        }
-      }
-    }
+    drawPicos(bg, lake)
 
     // Shoreline below the cave, with a clear rock face around the opening.
     const bank = new Int16Array(w)
