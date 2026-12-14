@@ -201,12 +201,11 @@ h2 {
 
 .typed::after {
   content: '';
-  /* Keep the cursor out of the line breaks as the greeting appears. */
-  position: absolute;
-  width: 0.5em;
-  height: 0.9em;
-  margin: 0.1em 0 0 0.12em;
+  /* Keep the cursor inline without taking up space as the text wraps. */
+  padding-right: 0.5em;
+  margin: 0 -0.62em 0 0.12em;
   background: var(--n13);
+  clip-path: inset(calc(50% - 0.45em) 0);
   animation: blink 1.1s steps(1) infinite;
 }
 
