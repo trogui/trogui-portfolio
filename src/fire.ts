@@ -15,11 +15,11 @@ const coals = { d: '#372238', r: '#91402b', o: '#eb6728', a: '#ffac48', y: '#ffe
 
 export type Camp = { x: number; y: number; size: number }
 
-export function campfire(ctx: Context, camp: Camp, time: number, heat: number) {
+export function campfire(ctx: Context, camp: Camp, time: number, heat: number, flare = 0) {
   const { x, y, size } = camp
   const s = size / 10
   const flicker = noise(time * 7, 8)
-  const reach = 1 + 0.32 * heat
+  const reach = 1 + 0.32 * heat + 0.22 * flare
   light(ctx, x, y - size * 0.6, size * (2.1 + heat), '#fc6a2c', 0.28 + 0.13 * flicker + 0.14 * heat)
   light(ctx, x, y - size * 0.4, size * 1.1, '#ff962c', 0.55)
 

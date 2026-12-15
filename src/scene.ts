@@ -5,7 +5,7 @@ import { drawText, facet, hash, light, noise, remap, ridge, textWidth } from './
 const round = Math.round
 
 // All distances, including the entrance hit area, use the same square pixel grid.
-export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasElement) {
+export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasElement, touch: boolean) {
   const ctx = canvas.getContext('2d')!
   const scenery = document.createElement('canvas')
   const bg = scenery.getContext('2d')!
@@ -282,6 +282,7 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     const y = round(floor + (target.y - floor) * glide)
     const size = radius + (target.size - radius) * glide
     const heat = Math.max(hover, ease(0, 0.21)) * (1 - ease(0.26, 0.78))
+    const flare = touch ? hover * (1 - ease(0, 0.26)) : 0
     const scale = 1 + 2.5 * ease(0.06, 0.82)
 
     ctx.save()
@@ -322,8 +323,8 @@ export function createScene(canvas: HTMLCanvasElement, interior: HTMLCanvasEleme
     ctx.beginPath()
     ctx.rect(0, 0, w, waterline)
     ctx.clip()
-    light(ctx, x, y, size * 2.4, '#fa7329', 0.12 * heat)
-    campfire(ctx, { x, y, size }, time, heat)
+    light(ctx, x, y, size * (2.4 + flare), '#fa7329', 0.12 * heat + 0.18 * flare)
+    campfire(ctx, { x, y, size }, time, heat, flare)
     ctx.restore()
     if (travel < 0.48) reflect(x, waterline, scale, 1 - ease(0.25, 0.48))
   }

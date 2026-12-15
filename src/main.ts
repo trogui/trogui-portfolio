@@ -1,4 +1,5 @@
 import './style.css'
+import { startAnalytics } from './analytics'
 import { createDen } from './den'
 import { clamp } from './pixel'
 import { createScene } from './scene'
@@ -17,12 +18,10 @@ const caveButton = document.querySelector<HTMLButtonElement>('#cave')!
 const inside = document.querySelector<HTMLElement>('#inside')!
 
 const hello = document.querySelector<HTMLElement>('#hello')!
-const helloNote = document.querySelector<HTMLElement>('#hello-note')!
-const punch = document.querySelector<HTMLElement>('.punch')!
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const touch = window.matchMedia('(hover: none)').matches
 
-const scene = createScene(sceneCanvas, denCanvas)
+const scene = createScene(sceneCanvas, denCanvas, touch)
 const den = createDen(denCanvas, scene.valley, touch ? climberCanvas : null)
 const work = inside.querySelector<HTMLElement>('.work')!
 const rows = work.querySelectorAll<HTMLElement>('[data-project]')
@@ -34,6 +33,7 @@ let unit = 1
 let view: View = 'outside'
 let hover = 0
 let hoverGoal = 0
+let flareAt = Infinity
 let started = 0
 let lastFrame = 0
 let drawn = { tick: -1, hover: -1, scroll: -1 }
@@ -50,9 +50,8 @@ const measure = (keepClimber = false) => {
   }
   den.setMarks(
     keepClimber ? null : center(inside.querySelector('.intro')!),
-    center(inside.querySelector('[aria-labelledby="me"]')!),
     headings,
-    center(inside.querySelector('[aria-labelledby="contact"]')!),
+    center(inside.querySelector('.email')!),
     inside.offsetHeight,
   )
   const { targetX, symbolSize } = den.positionProjects(scene.cavePoint(), root.clientWidth)
@@ -93,8 +92,8 @@ const layout = () => {
   }
   drawn.tick = -1
   const point = scene.cavePoint()
-  // Trim up to 20px per side to avoid project hovers when the cave opens.
-  const hitWidth = Math.max(48, point.size - 40)
+  // Keep the full entrance tappable. Only a mouse can hover a project as it opens.
+  const hitWidth = touch ? point.size : Math.max(48, point.size - 40)
   caveButton.style.width = `${hitWidth}px`
   caveButton.style.height = `${point.size}px`
   caveButton.style.transform = `translate(${point.x - hitWidth / 2}px, ${point.y - point.size / 2}px)`
@@ -102,8 +101,6 @@ const layout = () => {
 
 const prepareGreeting = (direct: boolean) => {
   const line = direct ? 'You came straight in.' : touch ? 'You knew where to tap.' : 'You knew where to click.'
-  helloNote.hidden = direct
-  punch.textContent = direct ? "Hi, I'm Alberto." : "Not an accident. Hi, I'm Alberto."
   hello.setAttribute('aria-label', line)
   const typed = document.createElement('span')
   const rest = document.createElement('span')
@@ -128,22 +125,24 @@ const showInside = () => {
   typeGreeting()
   setView('inside')
   window.scrollTo(0, 0)
-  history.replaceState(null, '', '#cave')
+  history.replaceState({ inside: true }, '', location.pathname + location.search)
   inside.focus({ preventScroll: true })
   measure()
   den.draw(0, reduced ? 0 : performance.now() / 1000)
+  recordEntry?.()
 }
 
 const showOutside = () => {
   window.scrollTo(0, 0)
   setView('outside')
   drawn.tick = -1
-  history.replaceState(null, '', location.pathname + location.search)
+  history.replaceState(null, '')
   caveButton.focus({ preventScroll: true })
 }
 
 const enter = () => {
   if (view !== 'outside') return
+  flareAt = Infinity
   hoverGoal = 0
   typeGreeting = prepareGreeting(false)
   if (reduced) {
@@ -199,7 +198,10 @@ const frame = (ms: number) => {
       else showOutside()
     }
   } else if (view === 'outside') {
-    hover = reduced ? hoverGoal : hoverGoal + (hover - hoverGoal) * Math.exp(-elapsed / 115)
+    const phase = (ms - flareAt) / 1400
+    const flare = phase > 0 && phase < 1 ? Math.sin(Math.PI * phase) : 0
+    const heat = Math.max(hoverGoal, flare)
+    hover = reduced ? heat : heat + (hover - heat) * Math.exp(-elapsed / 115)
     if (tick !== drawn.tick || Math.abs(hover - drawn.hover) > 0.015) {
       drawn = { tick, hover, scroll: 0 }
       scene.draw(now, hover)
@@ -214,6 +216,16 @@ const frame = (ms: number) => {
 
 caveButton.addEventListener('pointerenter', () => (hoverGoal = 1))
 caveButton.addEventListener('pointerleave', () => (hoverGoal = 0))
+caveButton.addEventListener('pointercancel', () => (hoverGoal = 0))
+window.addEventListener('pointerdown', (event) => {
+  if (view !== 'outside' || event.pointerType !== 'touch' || !event.isPrimary) return
+  if (event.target === caveButton) {
+    hover = 1
+  } else if (!reduced) {
+    // A missed tap lights the way without opening the portfolio.
+    flareAt = performance.now()
+  }
+})
 caveButton.addEventListener('focus', () => {
   if (caveButton.matches(':focus-visible')) hoverGoal = 1
 })
@@ -246,13 +258,17 @@ const zimu = document.querySelector<HTMLAnchorElement>('#zimu')
 const zimuMeta = document.querySelector<HTMLElement>('#zimu-meta')
 if (zimu && zimuMeta && /Firefox\//.test(ua)) {
   zimu.href = 'https://addons.mozilla.org/firefox/addon/zimu/'
-  zimuMeta.textContent = 'Browser extension · Firefox'
+  zimuMeta.textContent = 'Firefox extension'
 } else if (zimuMeta && /Chrome\/|Chromium\/|Edg\//.test(ua)) {
-  zimuMeta.textContent = 'Browser extension · Chrome'
+  zimuMeta.textContent = 'Chrome extension'
 }
 layout()
-if (location.hash === '#cave') {
+const direct = location.hash === '#cave' || history.state?.inside === true
+const recordEntry = startAnalytics(direct)
+if (direct) {
   typeGreeting = prepareGreeting(true)
   showInside()
+} else if (touch && !reduced) {
+  flareAt = performance.now() + 4000
 }
 requestAnimationFrame(frame)

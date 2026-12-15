@@ -13,7 +13,7 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
   let rope = 0, climber = 0, left = 0, shelf = 0, projectShelf = 0
   let compact = false
   const markers = {} as Record<Project, number>
-  let bio = 0, links = 0, climberY = 0
+  let links = 0, climberY = 0
   let lastFireFrame = -1
   let lastProject: Project | undefined
 
@@ -45,7 +45,7 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
     return { x: shelf, y: climber + 9, size: compact ? 9 : 14 }
   }
 
-  function setMarks(intro: number | null, about: number, headings: Record<Project, number>, contact: number, pageHeight: number) {
+  function setMarks(intro: number | null, headings: Record<Project, number>, contact: number, pageHeight: number) {
     if (overlay) {
       canvas.height = Math.max(h, Math.ceil(pageHeight / unit))
       canvas.style.height = canvas.height * unit + 'px'
@@ -55,7 +55,6 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
       climber = round(Math.min(h * 0.42, intro / unit))
       climberY = climber
     }
-    bio = round(about / unit) + 8
     links = round(contact / unit) + 8
     for (const key of projectKeys) markers[key] = round(headings[key] / unit)
   }
@@ -261,8 +260,6 @@ export function createDen(canvas: HTMLCanvasElement, valley: HTMLCanvasElement, 
       if (inside) campfire(ctx, fire, time, 0)
     }
     ctx.globalAlpha = 0.55
-    ledge(shelf, bio - off, 1)
-    sprite(ctx, shelf, bio - off, crystals)
     ledge(shelf, links - off, 6)
     sprite(ctx, shelf, links - off, flag)
     ctx.globalAlpha = 1
